@@ -1,0 +1,110 @@
+package com.reliever.worker.dto;
+
+import com.reliever.common.domain.GenderPreference;
+import com.reliever.common.domain.ShiftStatus;
+import com.reliever.common.domain.ShopType;
+import com.reliever.worker.domain.AvailabilityStatus;
+import com.reliever.worker.domain.WorkerGender;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.List;
+import java.util.UUID;
+
+public final class WorkerDtos {
+
+    private WorkerDtos() {
+    }
+
+    public record UpsertProfileRequest(
+            @NotBlank @Size(max = 120) String fullName,
+            @Size(max = 1000) String skills,
+            List<ShopType> preferredCategories,
+            WorkerGender gender,
+            @NotNull AvailabilityStatus availabilityStatus,
+            Double latitude,
+            Double longitude,
+            @Size(max = 255) String locationLabel,
+            @Min(1) @Max(50) Integer workRadiusKm
+    ) {
+    }
+
+    public record ProfileResponse(
+            UUID userId,
+            String fullName,
+            String phone,
+            String skills,
+            List<ShopType> preferredCategories,
+            WorkerGender gender,
+            AvailabilityStatus availabilityStatus,
+            double ratingAvg,
+            int completedShifts,
+            Double latitude,
+            Double longitude,
+            String locationLabel,
+            int workRadiusKm
+    ) {
+    }
+
+    public record JobCardResponse(
+            UUID id,
+            String roleTitle,
+            String shopName,
+            ShopType shopType,
+            String locality,
+            LocalDate shiftDate,
+            LocalTime startTime,
+            LocalTime endTime,
+            int payInr,
+            String skillsRequired,
+            GenderPreference genderPreference,
+            boolean urgent,
+            ShiftStatus status,
+            Double distanceKm,
+            boolean interested
+    ) {
+    }
+
+    public record JobDetailResponse(
+            UUID id,
+            String roleTitle,
+            String shopName,
+            ShopType shopType,
+            String addressLine,
+            String locality,
+            LocalDate shiftDate,
+            LocalTime startTime,
+            LocalTime endTime,
+            int payInr,
+            String skillsRequired,
+            GenderPreference genderPreference,
+            boolean urgent,
+            ShiftStatus status,
+            Double distanceKm,
+            boolean interested,
+            Double shopLatitude,
+            Double shopLongitude
+    ) {
+    }
+
+    public record MyShiftResponse(
+            UUID id,
+            String roleTitle,
+            String shopName,
+            ShopType shopType,
+            String locality,
+            LocalDate shiftDate,
+            LocalTime startTime,
+            LocalTime endTime,
+            int payInr,
+            boolean urgent,
+            ShiftStatus status,
+            String workerRelation
+    ) {
+    }
+}

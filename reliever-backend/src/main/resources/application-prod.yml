@@ -1,0 +1,28 @@
+spring:
+  datasource:
+    url: ${RELIEVER_DB_URL}
+    username: ${RELIEVER_DB_USERNAME}
+    password: ${RELIEVER_DB_PASSWORD}
+  data:
+    redis:
+      host: ${RELIEVER_REDIS_HOST}
+      port: ${RELIEVER_REDIS_PORT}
+
+reliever:
+  security:
+    jwt:
+      secret: ${RELIEVER_JWT_SECRET}
+
+management:
+  endpoint:
+    health:
+      show-details: never
+
+logging:
+  level:
+    root: INFO
+    com.reliever: INFO
+
+server:
+  error:
+    include-message: never

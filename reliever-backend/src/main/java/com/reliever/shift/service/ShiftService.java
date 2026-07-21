@@ -1,0 +1,297 @@
+package com.reliever.shift.service;
+
+import com.reliever.auth.domain.User;
+import com.reliever.auth.repository.UserRepository;
+import com.reliever.common.domain.ShiftStatus;
+import com.reliever.common.exception.ApiException;
+import com.reliever.common.security.AuthenticatedUser;
+import com.reliever.common.security.SecurityUtils;
+import com.reliever.matching.domain.ShiftInterest;
+import com.reliever.matching.domain.ShiftInterest.InterestStatus;
+import com.reliever.matching.repository.ShiftInterestRepository;
+import com.reliever.notification.event.ShiftPostedEvent;
+import com.reliever.shop.domain.Shop;
+import com.reliever.shop.repository.ShopRepository;
+import com.reliever.shop.service.ShopService;
+import com.reliever.shift.domain.Shift;
+import com.reliever.shift.dto.ShiftDtos.AssignWorkerRequest;
+import com.reliever.shift.dto.ShiftDtos.CandidateListResponse;
+import com.reliever.shift.dto.ShiftDtos.CandidateResponse;
+import com.reliever.shift.dto.ShiftDtos.CreateShiftRequest;
+import com.reliever.shift.dto.ShiftDtos.ShiftResponse;
+import com.reliever.shift.dto.ShiftDtos.UpdateShiftRequest;
+import com.reliever.shift.repository.ShiftRepository;
+import com.reliever.worker.repository.WorkerProfileRepository;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+@Service
+public class ShiftService {
+
+    private final ShiftRepository shiftRepository;
+    private final ShiftInterestRepository shiftInterestRepository;
+    private final ShopRepository shopRepository;
+    private final ShopService shopService;
+    private final UserRepository userRepository;
+    private final WorkerProfileRepository workerProfileRepository;
+    private final ApplicationEventPublisher eventPublisher;
+
+    public ShiftService(
+            ShiftRepository shiftRepository,
+            ShiftInterestRepository shiftInterestRepository,
+            ShopRepository shopRepository,
+            ShopService shopService,
+            UserRepository userRepository,
+            WorkerProfileRepository workerProfileRepository,
+            ApplicationEventPublisher eventPublisher
+    ) {
+        this.shiftRepository = shiftRepository;
+        this.shiftInterestRepository = shiftInterestRepository;
+        this.shopRepository = shopRepository;
+        this.shopService = shopService;
+        this.userRepository = userRepository;
+        this.workerProfileRepository = workerProfileRepository;
+        this.eventPublisher = eventPublisher;
+    }
+
+    @Transactional
+    public ShiftResponse createShift(CreateShiftRequest request) {
+        AuthenticatedUser owner = SecurityUtils.requireUser();
+        Shop shop = shopRepository.findFirstByOwnerId(owner.userId())
+                .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "SHOP_REQUIRED", "Complete onboarding first"));
+
+        if (!request.endTime().isAfter(request.startTime())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_TIME_RANGE", "End time must be after start time");
+        }
+        validateStartInFuture(request.shiftDate(), request.startTime(), null);
+
+        Shift shift = shiftRepository.save(new Shift(
+                shop.getId(),
+                request.roleTitle(),
+                request.shiftDate(),
+                request.startTime(),
+                request.endTime(),
+                request.payInr(),
+                request.skillsRequired(),
+                request.genderPreference(),
+                request.urgent()
+        ));
+
+        eventPublisher.publishEvent(new ShiftPostedEvent(shift.getId()));
+        return toResponse(shift, shop);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ShiftResponse> listMyShifts() {
+        AuthenticatedUser owner = SecurityUtils.requireUser();
+        Shop shop = shopRepository.findFirstByOwnerId(owner.userId())
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SHOP_NOT_FOUND", "Shop not found"));
+
+        return shiftRepository.findByShopIdOrderByCreatedAtDesc(shop.getId()).stream()
+                .map(shift -> toResponse(shift, shop))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public ShiftResponse getShift(UUID shiftId) {
+        AuthenticatedUser owner = SecurityUtils.requireUser();
+        Shift shift = getOwnedShift(shiftId, owner.userId());
+        Shop shop = shopService.requireOwnedShop(shift.getShopId(), owner.userId());
+        return toResponse(shift, shop);
+    }
+
+    @Transactional(readOnly = true)
+    public CandidateListResponse listCandidates(UUID shiftId) {
+        AuthenticatedUser owner = SecurityUtils.requireUser();
+        Shift shift = getOwnedShift(shiftId, owner.userId());
+
+        if (shift.getStatus() != ShiftStatus.MATCHING && shift.getStatus() != ShiftStatus.POSTED) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "SHIFT_NOT_MATCHING", "Shift is not accepting candidates");
+        }
+
+        List<ShiftInterest> interests = shiftInterestRepository
+                .findByShiftIdAndStatusOrderByCreatedAtAsc(shiftId, InterestStatus.INTERESTED);
+
+        Map<UUID, User> workers = userRepository.findAllById(
+                interests.stream().map(ShiftInterest::getWorkerId).toList()
+        ).stream().collect(Collectors.toMap(User::getId, Function.identity()));
+
+        List<CandidateResponse> candidates = interests.stream()
+                .map(interest -> {
+                    User worker = workers.get(interest.getWorkerId());
+                    return new CandidateResponse(
+                            interest.getWorkerId(),
+                            worker != null ? worker.getFullName() : "Worker",
+                            4.5,
+                            0,
+                            0.0,
+                            worker != null && worker.isVerified()
+                    );
+                })
+                .toList();
+
+        return new CandidateListResponse(shiftId, candidates);
+    }
+
+    @Transactional
+    public ShiftResponse assignWorker(UUID shiftId, AssignWorkerRequest request) {
+        AuthenticatedUser owner = SecurityUtils.requireUser();
+        Shift shift = getOwnedShift(shiftId, owner.userId());
+        Shop shop = shopService.requireOwnedShop(shift.getShopId(), owner.userId());
+
+        if (shift.getStatus() != ShiftStatus.MATCHING && shift.getStatus() != ShiftStatus.POSTED) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "SHIFT_NOT_ASSIGNABLE", "Shift cannot be assigned");
+        }
+
+        boolean interested = shiftInterestRepository
+                .findByShiftIdAndStatusOrderByCreatedAtAsc(shiftId, InterestStatus.INTERESTED)
+                .stream()
+                .anyMatch(i -> i.getWorkerId().equals(request.workerId()));
+
+        if (!interested) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "WORKER_NOT_INTERESTED", "Worker has not accepted this shift");
+        }
+
+        User worker = userRepository.findById(request.workerId())
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "WORKER_NOT_FOUND", "Worker not found"));
+
+        shift.assignWorker(worker.getId());
+        return toResponse(shift, shop);
+    }
+
+    @Transactional
+    public ShiftResponse completeShift(UUID shiftId) {
+        AuthenticatedUser owner = SecurityUtils.requireUser();
+        Shift shift = getOwnedShift(shiftId, owner.userId());
+        Shop shop = shopService.requireOwnedShop(shift.getShopId(), owner.userId());
+
+        if (shift.getStatus() != ShiftStatus.ASSIGNED) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "SHIFT_NOT_COMPLETABLE", "Only assigned shifts can be completed");
+        }
+
+        shift.setStatus(ShiftStatus.COMPLETED);
+        if (shift.getAssignedWorkerId() != null) {
+            workerProfileRepository.findById(shift.getAssignedWorkerId())
+                    .ifPresent(profile -> profile.recordCompletedShift());
+        }
+        return toResponse(shift, shop);
+    }
+
+    @Transactional
+    public ShiftResponse updateShift(UUID shiftId, UpdateShiftRequest request) {
+        AuthenticatedUser owner = SecurityUtils.requireUser();
+        Shift shift = getOwnedShift(shiftId, owner.userId());
+        Shop shop = shopService.requireOwnedShop(shift.getShopId(), owner.userId());
+
+        if (shift.getStatus() != ShiftStatus.MATCHING && shift.getStatus() != ShiftStatus.POSTED) {
+            throw new ApiException(
+                    HttpStatus.BAD_REQUEST,
+                    "SHIFT_NOT_EDITABLE",
+                    "Only open shifts can be edited"
+            );
+        }
+
+        if (!request.endTime().isAfter(request.startTime())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_TIME_RANGE", "End time must be after start time");
+        }
+        validateStartInFuture(
+                request.shiftDate(),
+                request.startTime(),
+                LocalDateTime.of(shift.getShiftDate(), shift.getStartTime())
+        );
+
+        shift.updateDetails(
+                request.roleTitle(),
+                request.shiftDate(),
+                request.startTime(),
+                request.endTime(),
+                request.payInr(),
+                request.skillsRequired(),
+                request.genderPreference(),
+                request.urgent()
+        );
+
+        return toResponse(shift, shop);
+    }
+
+    @Transactional
+    public void deleteShift(UUID shiftId) {
+        AuthenticatedUser owner = SecurityUtils.requireUser();
+        Shift shift = getOwnedShift(shiftId, owner.userId());
+
+        if (shift.getStatus() != ShiftStatus.MATCHING && shift.getStatus() != ShiftStatus.POSTED) {
+            throw new ApiException(
+                    HttpStatus.BAD_REQUEST,
+                    "SHIFT_NOT_DELETABLE",
+                    "Only open shifts can be deleted"
+            );
+        }
+
+        shift.cancel();
+    }
+
+    private void validateStartInFuture(
+            java.time.LocalDate shiftDate,
+            java.time.LocalTime startTime,
+            LocalDateTime existingStart
+    ) {
+        LocalDateTime start = LocalDateTime.of(shiftDate, startTime);
+        if (existingStart != null && start.equals(existingStart)) {
+            return;
+        }
+        if (!start.isAfter(LocalDateTime.now())) {
+            throw new ApiException(
+                    HttpStatus.BAD_REQUEST,
+                    "INVALID_START_TIME",
+                    "Start time must be after the current time"
+            );
+        }
+    }
+
+    private Shift getOwnedShift(UUID shiftId, UUID ownerId) {
+        Shift shift = shiftRepository.findById(shiftId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SHIFT_NOT_FOUND", "Shift not found"));
+        shopService.requireOwnedShop(shift.getShopId(), ownerId);
+        return shift;
+    }
+
+    private ShiftResponse toResponse(Shift shift, Shop shop) {
+        int interestedCount = shiftInterestRepository
+                .findByShiftIdAndStatusOrderByCreatedAtAsc(shift.getId(), InterestStatus.INTERESTED)
+                .size();
+
+        String assignedName = null;
+        if (shift.getAssignedWorkerId() != null) {
+            assignedName = userRepository.findById(shift.getAssignedWorkerId())
+                    .map(User::getFullName)
+                    .orElse(null);
+        }
+
+        return new ShiftResponse(
+                shift.getId(),
+                shop.getId(),
+                shop.getName(),
+                shift.getRoleTitle(),
+                shift.getShiftDate(),
+                shift.getStartTime(),
+                shift.getEndTime(),
+                shift.getPayInr(),
+                shift.getSkillsRequired(),
+                shift.getGenderPreference(),
+                shift.getStatus(),
+                shift.isUrgent(),
+                shift.getAssignedWorkerId(),
+                assignedName,
+                interestedCount
+        );
+    }
+}

@@ -1,0 +1,126 @@
+import '../../core/network/api_client.dart';
+import '../../models/models.dart';
+import '../mappers/domain_mappers.dart';
+
+class WorkerRepository {
+  WorkerRepository(this._apiClient);
+
+  final ApiClient _apiClient;
+
+  Future<WorkerProfile> getProfile() async {
+    final json = await _apiClient.get('/worker/profile', authenticated: true);
+    return profileFromJson(json);
+  }
+
+  Future<WorkerProfile> upsertProfile({
+    required String fullName,
+    required String skills,
+    required List<ShopType> preferredCategories,
+    required WorkerGender gender,
+    required AvailabilityStatus availabilityStatus,
+    required int workRadiusKm,
+    double? latitude,
+    double? longitude,
+    String? locationLabel,
+  }) async {
+    final json = await _apiClient.put(
+      '/worker/profile',
+      authenticated: true,
+      body: {
+        'fullName': fullName,
+        'skills': skills,
+        'preferredCategories':
+            preferredCategories.map(shopTypeToApi).toList(),
+        'gender': workerGenderToApi(gender),
+        'availabilityStatus': availabilityToApi(availabilityStatus),
+        'workRadiusKm': workRadiusKm,
+        'latitude': latitude,
+        'longitude': longitude,
+        'locationLabel': locationLabel,
+      },
+    );
+    return profileFromJson(json);
+  }
+
+  Future<List<JobCard>> listJobs(JobFilters filters) async {
+    final params = <String, String>{};
+    if (filters.category != null) {
+      params['category'] = shopTypeToApi(filters.category!);
+    }
+    if (filters.maxDistanceKm != null) {
+      params['maxDistanceKm'] = '${filters.maxDistanceKm}';
+    }
+    if (filters.minPay != null) {
+      params['minPay'] = '${filters.minPay}';
+    }
+    if (filters.urgentOnly) {
+      params['urgentOnly'] = 'true';
+    }
+    final query = params.isEmpty
+        ? ''
+        : '?${params.entries.map((e) => '${e.key}=${Uri.encodeQueryComponent(e.value)}').join('&')}';
+    final list = await _apiClient.getList(
+      '/worker/jobs$query',
+      authenticated: true,
+    );
+    return list
+        .map((item) => jobCardFromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<JobDetail> getJob(String shiftId) async {
+    final json = await _apiClient.get(
+      '/worker/jobs/$shiftId',
+      authenticated: true,
+    );
+    return jobDetailFromJson(json);
+  }
+
+  Future<JobDetail> expressInterest(String shiftId) async {
+    final json = await _apiClient.post(
+      '/worker/jobs/$shiftId/interest',
+      authenticated: true,
+    );
+    return jobDetailFromJson(json);
+  }
+
+  Future<JobDetail> withdrawInterest(String shiftId) async {
+    await _apiClient.delete(
+      '/worker/jobs/$shiftId/interest',
+      authenticated: true,
+    );
+    return getJob(shiftId);
+  }
+
+  Future<List<MyShift>> listMyShifts() async {
+    final list = await _apiClient.getList(
+      '/worker/shifts',
+      authenticated: true,
+    );
+    return list
+        .map((item) => myShiftFromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<void> registerDeviceToken(
+    String token, {
+    String platform = 'ANDROID',
+  }) async {
+    await _apiClient.post(
+      '/worker/device-tokens',
+      authenticated: true,
+      body: {
+        'token': token,
+        'platform': platform,
+      },
+    );
+  }
+
+  Future<void> unregisterDeviceToken(String token) async {
+    await _apiClient.delete(
+      '/worker/device-tokens',
+      authenticated: true,
+      body: {'token': token},
+    );
+  }
+}

@@ -1,0 +1,33 @@
+spring:
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.RedisReactiveAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration
+  datasource:
+    url: ${RELIEVER_DB_URL:jdbc:postgresql://localhost:5432/reliever}
+    username: ${RELIEVER_DB_USERNAME:reliever}
+    password: ${RELIEVER_DB_PASSWORD:reliever_dev_password}
+
+reliever:
+  security:
+    jwt:
+      secret: ${RELIEVER_JWT_SECRET:dev-only-secret-change-before-production-32chars}
+    otp:
+      provider: DEV_UI
+      store: in-memory
+      expose-in-response: true
+  cors:
+    allowed-origin-patterns:
+      - http://localhost:*
+      - http://127.0.0.1:*
+      - https://*.ngrok-free.dev
+      - https://*.ngrok-free.app
+      - https://*.ngrok.io
+      - https://*.trycloudflare.com
+    allowed-headers: Authorization,Content-Type,X-Request-Id,ngrok-skip-browser-warning
+
+logging:
+  level:
+    com.reliever: DEBUG
+    org.springframework.security: INFO

@@ -1,0 +1,24 @@
+spring:
+  datasource:
+    url: jdbc:tc:postgresql:16-alpine:///reliever
+    driver-class-name: org.testcontainers.jdbc.ContainerDatabaseDriver
+  jpa:
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+
+reliever:
+  security:
+    jwt:
+      secret: test-secret-key-minimum-32-characters-long
+    otp:
+      provider: DEV_UI
+      expose-in-response: true
+  cors:
+    allowed-origin-patterns:
+      - http://localhost:*
+
+logging:
+  level:
+    root: WARN

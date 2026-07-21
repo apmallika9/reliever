@@ -1,0 +1,38 @@
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Secrets & local config (never commit)
+.env
+.env.local
+*.pem
+**/google-services.json
+**/GoogleService-Info.plist
+**/firebase-adminsdk*.json
+
+# Java / Spring
+**/target/
+*.log
+*.hprof
+
+# Flutter / Dart
+**/.dart_tool/
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+**/.pub-cache/
+**/.pub/
+**/build/
+**/coverage/
+
+# Android
+**/.gradle/
+**/local.properties
+
+# iOS
+**/Pods/
+**/.symlinks/

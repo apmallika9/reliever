@@ -1,0 +1,363 @@
+import 'package:flutter/foundation.dart';
+
+import 'core/network/api_client.dart';
+import 'core/network/api_exception.dart';
+import 'core/push/push_notification_service.dart';
+import 'data/repositories/auth_repository.dart';
+import 'data/repositories/places_repository.dart';
+import 'data/repositories/shop_repository.dart';
+import 'data/repositories/shift_repository.dart';
+import 'models/models.dart';
+
+export 'data/repositories/auth_repository.dart' show AuthIntent, OtpRequestResult;
+
+class AppState extends ChangeNotifier {
+  AppState({ApiClient? apiClient}) : _apiClient = apiClient ?? ApiClient() {
+    _authRepository = AuthRepository(_apiClient);
+    _shopRepository = ShopRepository(_apiClient);
+    _shiftRepository = ShiftRepository(_apiClient);
+    _placesRepository = PlacesRepository(_apiClient);
+    _push = PushNotificationService(
+      _shopRepository,
+      onShiftActivity: (_) => refreshShifts(),
+    );
+  }
+
+  final ApiClient _apiClient;
+  late final AuthRepository _authRepository;
+  late final ShopRepository _shopRepository;
+  late final ShiftRepository _shiftRepository;
+  late final PlacesRepository _placesRepository;
+  late final PushNotificationService _push;
+
+  List<Shift> _shifts = [];
+  BusinessProfile? _profile;
+  String? _phone;
+  String? _pendingOwnerName;
+  bool _isAuthenticated = false;
+  bool _onboardingComplete = false;
+  bool _isBootstrapping = true;
+  bool _isLoading = false;
+
+  List<Shift> get shifts => List.unmodifiable(_shifts);
+  BusinessProfile? get profile => _profile;
+  String? get phone => _phone;
+  String? get pendingOwnerName => _pendingOwnerName;
+  bool get isAuthenticated => _isAuthenticated;
+  bool get onboardingComplete => _onboardingComplete;
+  bool get isBootstrapping => _isBootstrapping;
+  bool get isLoading => _isLoading;
+  PlacesRepository get placesRepository => _placesRepository;
+  PushNotificationService get push => _push;
+
+  Future<void> initializePush() => _push.initialize();
+
+  Future<void> consumePendingPushNavigation() =>
+      _push.consumePendingNavigation();
+
+  Future<PushStatus> enableNotifications() => _push.enableNotifications();
+
+  void setPendingOwnerName(String? name) {
+    _pendingOwnerName = name?.trim();
+  }
+
+  Shift? shiftById(String id) {
+    for (final shift in _shifts) {
+      if (shift.id == id) return shift;
+    }
+    return null;
+  }
+
+  Future<void> bootstrap() async {
+    _isBootstrapping = true;
+    notifyListeners();
+
+    try {
+      final token = await _apiClient.tokenStorage.getAccessToken();
+      _onboardingComplete =
+          await _apiClient.tokenStorage.isOnboardingComplete();
+      _phone = await _apiClient.tokenStorage.getPhone();
+
+      if (token != null && token.isNotEmpty) {
+        _isAuthenticated = true;
+        if (_onboardingComplete) {
+          try {
+            await Future.wait([refreshShifts(), loadProfile()]);
+            await _push.syncTokenIfAuthenticated();
+          } on ApiException catch (error) {
+            if (error.statusCode == 401 || error.statusCode == 403) {
+              await _clearInvalidSession();
+            } else {
+              rethrow;
+            }
+          }
+        }
+      }
+    } catch (_) {
+      _isAuthenticated = false;
+      _onboardingComplete = false;
+    } finally {
+      _isBootstrapping = false;
+      notifyListeners();
+    }
+  }
+
+  Future<OtpRequestResult> requestOtp(
+    String phone, {
+    AuthIntent intent = AuthIntent.signup,
+  }) async {
+    _phone = phone;
+    return _authRepository.requestOtp(phone, intent: intent);
+  }
+
+  Future<void> verifyOtp(String phone, String otp) async {
+    final session = await _authRepository.verifyOtp(phone, otp);
+    await _apiClient.tokenStorage.saveSession(
+      accessToken: session.accessToken,
+      onboardingComplete: session.onboardingComplete,
+      phone: phone,
+    );
+    _phone = phone;
+    _isAuthenticated = true;
+    _onboardingComplete = session.onboardingComplete;
+    if (_onboardingComplete) {
+      await Future.wait([refreshShifts(), loadProfile()]);
+      await _push.enableNotifications();
+    }
+    notifyListeners();
+  }
+
+  Future<void> signOut() async {
+    await _push.unregisterOnLogout();
+    await _authRepository.signOut();
+    _resetSessionState();
+    notifyListeners();
+  }
+
+  Future<void> _clearInvalidSession() async {
+    await _push.unregisterOnLogout();
+    await _authRepository.signOut();
+    _resetSessionState();
+  }
+
+  void _resetSessionState() {
+    _isAuthenticated = false;
+    _onboardingComplete = false;
+    _profile = null;
+    _phone = null;
+    _pendingOwnerName = null;
+    _shifts = [];
+  }
+
+  Future<void> completeOnboarding({
+    required String ownerName,
+    required String shopName,
+    required ShopType shopType,
+    required String addressLine,
+    required String locality,
+    double? latitude,
+    double? longitude,
+  }) async {
+    _setLoading(true);
+    try {
+      final profile = await _shopRepository.completeOnboarding(
+        ownerName: ownerName,
+        shopName: shopName,
+        shopType: shopType,
+        addressLine: addressLine,
+        locality: locality,
+        latitude: latitude,
+        longitude: longitude,
+      );
+      _profile = BusinessProfile(
+        ownerName: ownerName,
+        phone: _phone ?? '',
+        shop: profile.shop,
+      );
+      _pendingOwnerName = null;
+      _onboardingComplete = true;
+      await _apiClient.tokenStorage.setOnboardingComplete(true);
+      await refreshShifts();
+      await _push.enableNotifications();
+    } finally {
+      _setLoading(false);
+    }
+  }
+
+  Future<void> loadProfile() async {
+    try {
+      _profile = await _shopRepository.getMyShop();
+      if (_profile!.phone.isNotEmpty) {
+        _phone = _profile!.phone;
+      }
+      notifyListeners();
+    } catch (_) {
+      // Profile is optional on home; profile screen shows retry.
+    }
+  }
+
+  Future<void> updateProfile({
+    required String ownerName,
+    required String shopName,
+    required ShopType shopType,
+    required String addressLine,
+    required String locality,
+    double? latitude,
+    double? longitude,
+  }) async {
+    _isLoading = true;
+    notifyListeners();
+    try {
+      _profile = await _shopRepository.updateShop(
+        ownerName: ownerName,
+        shopName: shopName,
+        shopType: shopType,
+        addressLine: addressLine,
+        locality: locality,
+        latitude: latitude,
+        longitude: longitude,
+      );
+      if (_profile!.phone.isNotEmpty) {
+        _phone = _profile!.phone;
+      }
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> refreshShifts() async {
+    _setLoading(true);
+    try {
+      _shifts = await _shiftRepository.listShifts();
+      notifyListeners();
+    } finally {
+      _setLoading(false);
+    }
+  }
+
+  Future<Shift> createShift({
+    required String roleTitle,
+    required DateTime shiftDate,
+    required DateTime startTime,
+    required DateTime endTime,
+    required int payInr,
+    required String skillsRequired,
+    required GenderPreference genderPreference,
+    required bool urgent,
+  }) async {
+    _isLoading = true;
+    notifyListeners();
+    try {
+      final shift = await _shiftRepository.createShift(
+        roleTitle: roleTitle,
+        shiftDate: shiftDate,
+        startTime: startTime,
+        endTime: endTime,
+        payInr: payInr,
+        skillsRequired: skillsRequired,
+        genderPreference: genderPreference,
+        urgent: urgent,
+      );
+      _shifts = [shift, ..._shifts];
+      return shift;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<List<WorkerCandidate>> loadCandidates(String shiftId) {
+    return _shiftRepository.listCandidates(shiftId);
+  }
+
+  Future<Shift> assignWorker(String shiftId, WorkerCandidate worker) async {
+    _setLoading(true);
+    try {
+      final updated = await _shiftRepository.assignWorker(shiftId, worker.id);
+      _replaceShift(updated);
+      return updated;
+    } finally {
+      _setLoading(false);
+    }
+  }
+
+  Future<Shift> completeShift(String shiftId) async {
+    _setLoading(true);
+    try {
+      final updated = await _shiftRepository.completeShift(shiftId);
+      _replaceShift(updated);
+      return updated;
+    } finally {
+      _setLoading(false);
+    }
+  }
+
+  Future<Shift> updateShift({
+    required String shiftId,
+    required String roleTitle,
+    required DateTime shiftDate,
+    required DateTime startTime,
+    required DateTime endTime,
+    required int payInr,
+    required String skillsRequired,
+    required GenderPreference genderPreference,
+    required bool urgent,
+  }) async {
+    _isLoading = true;
+    notifyListeners();
+    try {
+      final updated = await _shiftRepository.updateShift(
+        shiftId: shiftId,
+        roleTitle: roleTitle,
+        shiftDate: shiftDate,
+        startTime: startTime,
+        endTime: endTime,
+        payInr: payInr,
+        skillsRequired: skillsRequired,
+        genderPreference: genderPreference,
+        urgent: urgent,
+      );
+      _replaceShift(updated);
+      return updated;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> deleteShift(String shiftId) async {
+    _setLoading(true);
+    try {
+      await _shiftRepository.deleteShift(shiftId);
+      _shifts = _shifts
+          .map(
+            (shift) => shift.id == shiftId
+                ? shift.copyWith(status: ShiftStatus.cancelled)
+                : shift,
+          )
+          .toList();
+      notifyListeners();
+    } finally {
+      _setLoading(false);
+    }
+  }
+
+  void _replaceShift(Shift updated) {
+    _shifts = _shifts
+        .map((shift) => shift.id == updated.id ? updated : shift)
+        .toList();
+    notifyListeners();
+  }
+
+  void _setLoading(bool value) {
+    _isLoading = value;
+    notifyListeners();
+  }
+}
+
+late AppState appState;
+
+void initAppState({ApiClient? apiClient}) {
+  appState = AppState(apiClient: apiClient);
+}
