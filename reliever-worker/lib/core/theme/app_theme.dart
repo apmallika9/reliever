@@ -3,18 +3,19 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../models/models.dart';
 
-/// Busy-shop morning: clear navy brand, warm daylight atmosphere.
+/// Same Reliever brand language as Business: navy + sky, Fraunces + DM Sans.
 abstract final class AppColors {
   static const primary = Color(0xFF0A4D8C);
   static const primaryDark = Color(0xFF073A6B);
-  /// Worker-distinct teal accent (Business uses sky blue).
-  static const accent = Color(0xFF0D9488);
+  static const accent = Color(0xFF1E88E5);
   static const matching = Color(0xFFC2410C);
   static const matchingSoft = Color(0xFFFFF1E6);
   static const success = Color(0xFF0F766E);
   static const successSoft = Color(0xFFE0F2F1);
   static const urgent = Color(0xFFDC2626);
   static const urgentSoft = Color(0xFFFEE2E2);
+  static const emergencyOrange = Color(0xFFEA580C);
+  static const emergencyOrangeSoft = Color(0xFFFFF7ED);
   static const surface = Color(0xFFEEF3F8);
   static const surfaceWarm = Color(0xFFF3EFE8);
   static const card = Colors.white;

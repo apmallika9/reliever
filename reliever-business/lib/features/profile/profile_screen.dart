@@ -73,13 +73,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.go(AppRoutes.home),
         ),
-        actions: [
-          if (profile != null)
-            TextButton(
-              onPressed: () => context.push(AppRoutes.editProfile),
-              child: const Text('Edit'),
-            ),
-        ],
       ),
       body: _loading && profile == null
           ? const Center(child: CircularProgressIndicator())
@@ -135,13 +128,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         width: double.infinity,
                         child: OutlinedButton.icon(
                           onPressed: () => context.push(AppRoutes.editProfile),
-                          icon: const Icon(Icons.edit_outlined),
-                          label: const Text('Edit profile'),
+                          icon: const Icon(Icons.storefront_outlined),
+                          label: const Text('Business Profile'),
                         ),
                       ),
                     const SizedBox(height: 24),
                     const Text(
-                      'Shift activity',
+                      'Cover activity',
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
@@ -242,7 +235,7 @@ class _ShiftActivityCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            'From completed shifts · hourly pay × duration',
+            'From completed cover · hourly pay × duration',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: AppColors.textSecondary,
                 ),

@@ -11,6 +11,7 @@ import '../../core/network/api_exception.dart';
 import '../../core/router/app_routes.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/models.dart';
+import '../../widgets/fade_slide_in.dart';
 
 class PostShiftScreen extends StatefulWidget {
   const PostShiftScreen({super.key, this.shiftId});
@@ -27,12 +28,12 @@ class _PostShiftScreenState extends State<PostShiftScreen> {
   static const _minShiftLength = Duration(hours: 3);
 
   final _roleController = TextEditingController();
-  final _skillsController = TextEditingController();
   final _payController = TextEditingController();
   late DateTime _date;
   late TimeOfDay _startTime;
   late TimeOfDay _endTime;
   GenderPreference _gender = GenderPreference.any;
+  ExperienceRequired _experienceRequired = ExperienceRequired.none;
   bool _isUrgent = false;
   bool _isSubmitting = false;
   String? _scheduleError;
@@ -61,7 +62,7 @@ class _PostShiftScreenState extends State<PostShiftScreen> {
 
   void _populateFromShift(Shift shift) {
     _roleController.text = shift.role;
-    _skillsController.text = shift.skills;
+    _experienceRequired = ExperienceRequired.fromStored(shift.skills);
     _payController.text = '${shift.payInr}';
     _date = DateUtils.dateOnly(shift.date);
     _startTime = TimeOfDay.fromDateTime(shift.startTime);
@@ -87,7 +88,6 @@ class _PostShiftScreenState extends State<PostShiftScreen> {
   @override
   void dispose() {
     _roleController.dispose();
-    _skillsController.dispose();
     _payController.dispose();
     super.dispose();
   }
@@ -308,7 +308,7 @@ class _PostShiftScreenState extends State<PostShiftScreen> {
     try {
       final pay = int.parse(_payController.text.trim());
       final roleTitle = _roleController.text.trim();
-      final skills = _skillsController.text.trim();
+      final skills = _experienceRequired.label;
       if (_isEditing) {
         await appState.updateShift(
           shiftId: widget.shiftId!,
@@ -322,7 +322,7 @@ class _PostShiftScreenState extends State<PostShiftScreen> {
           urgent: _isUrgent,
         );
       } else {
-        await appState.createShift(
+        final shift = await appState.createShift(
           roleTitle: roleTitle,
           shiftDate: _date,
           startTime: _startDateTime,
@@ -332,6 +332,9 @@ class _PostShiftScreenState extends State<PostShiftScreen> {
           genderPreference: _gender,
           urgent: _isUrgent,
         );
+        if (!mounted) return;
+        context.go('/shifts/${shift.id}/searching');
+        return;
       }
       if (!mounted) return;
       context.go(AppRoutes.home);
@@ -364,7 +367,7 @@ class _PostShiftScreenState extends State<PostShiftScreen> {
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      appBar: AppBar(title: Text(_isEditing ? 'Edit shift' : 'Post shift')),
+      appBar: AppBar(title: Text(_isEditing ? 'Edit request' : 'Find Replacement')),
       body: AnimatedContainer(
         duration: const Duration(milliseconds: 280),
         curve: Curves.easeOut,
@@ -374,33 +377,8 @@ class _PostShiftScreenState extends State<PostShiftScreen> {
         child: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 280),
-            curve: Curves.easeOut,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            decoration: BoxDecoration(
-              color: _isUrgent
-                  ? AppColors.urgentSoft
-                  : Colors.white.withValues(alpha: 0.7),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: _isUrgent
-                    ? AppColors.urgent.withValues(alpha: 0.35)
-                    : Colors.black.withValues(alpha: 0.05),
-              ),
-            ),
-            child: SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text(
-              'Emergency mode',
-              style: TextStyle(fontWeight: FontWeight.w600),
-            ),
-            subtitle: const Text('Need someone within 30–60 minutes'),
-            value: _isUrgent,
-            activeTrackColor: AppColors.urgent.withValues(alpha: 0.4),
-            thumbColor: WidgetStateProperty.resolveWith(
-              (states) => _isUrgent ? AppColors.urgent : null,
-            ),
+          _EmergencyModeCard(
+            isActive: _isUrgent,
             onChanged: (value) {
               setState(() {
                 _isUrgent = value;
@@ -417,8 +395,7 @@ class _PostShiftScreenState extends State<PostShiftScreen> {
               });
             },
           ),
-          ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 16),
           TextField(
             controller: _roleController,
             textCapitalization: TextCapitalization.words,
@@ -433,12 +410,24 @@ class _PostShiftScreenState extends State<PostShiftScreen> {
             ),
           ),
           const SizedBox(height: 16),
-          TextField(
-            controller: _skillsController,
+          DropdownButtonFormField<ExperienceRequired>(
+            initialValue: _experienceRequired,
             decoration: const InputDecoration(
-              labelText: 'Experience / skills (optional)',
-              hintText: 'e.g. billing, inventory',
+              labelText: 'Experience required',
             ),
+            items: ExperienceRequired.values
+                .map(
+                  (level) => DropdownMenuItem(
+                    value: level,
+                    child: Text(level.label),
+                  ),
+                )
+                .toList(),
+            onChanged: (value) {
+              if (value != null) {
+                setState(() => _experienceRequired = value);
+              }
+            },
           ),
           const SizedBox(height: 16),
           TextField(
@@ -574,11 +563,196 @@ class _PostShiftScreenState extends State<PostShiftScreen> {
                     width: 22,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : Text(_isEditing ? 'Save changes' : 'Post job'),
+                : Text(_isEditing ? 'Save changes' : 'Request Worker'),
           ),
         ],
         ),
       ),
     );
+  }
+}
+
+class _EmergencyModeCard extends StatelessWidget {
+  const _EmergencyModeCard({
+    required this.isActive,
+    required this.onChanged,
+  });
+
+  final bool isActive;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final content = AnimatedContainer(
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutCubic,
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        gradient: isActive
+            ? const LinearGradient(
+                colors: [AppColors.emergencyOrange, AppColors.urgent],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              )
+            : null,
+        color: isActive ? null : AppColors.emergencyOrangeSoft,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: isActive ? AppColors.urgent : AppColors.emergencyOrange,
+          width: isActive ? 2.5 : 2,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: (isActive ? AppColors.urgent : AppColors.emergencyOrange)
+                .withValues(alpha: isActive ? 0.35 : 0.18),
+            blurRadius: isActive ? 24 : 14,
+            offset: Offset(0, isActive ? 10 : 6),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: isActive
+                      ? Colors.white.withValues(alpha: 0.2)
+                      : AppColors.emergencyOrange.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(
+                  Icons.bolt_rounded,
+                  size: 28,
+                  color: isActive ? Colors.white : AppColors.emergencyOrange,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'EMERGENCY MODE',
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.6,
+                              color: isActive
+                                  ? Colors.white
+                                  : AppColors.emergencyOrange,
+                            ),
+                          ),
+                        ),
+                        if (isActive)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: const Text(
+                              'ACTIVE',
+                              style: TextStyle(
+                                color: AppColors.urgent,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      isActive
+                          ? 'Urgent cover — workers get priority alerts'
+                          : 'Need someone in the next 30 minutes?',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        height: 1.35,
+                        color: isActive
+                            ? Colors.white.withValues(alpha: 0.95)
+                            : AppColors.textPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Transform.scale(
+                scale: 1.15,
+                child: Switch(
+                  value: isActive,
+                  onChanged: onChanged,
+                  activeThumbColor: Colors.white,
+                  activeTrackColor: Colors.white.withValues(alpha: 0.45),
+                  inactiveThumbColor: AppColors.emergencyOrange,
+                  inactiveTrackColor:
+                      AppColors.emergencyOrange.withValues(alpha: 0.25),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: isActive
+                  ? Colors.white.withValues(alpha: 0.16)
+                  : Colors.white.withValues(alpha: 0.85),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: isActive
+                    ? Colors.white.withValues(alpha: 0.25)
+                    : AppColors.emergencyOrange.withValues(alpha: 0.2),
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.schedule_rounded,
+                  size: 20,
+                  color: isActive ? Colors.white : AppColors.urgent,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    isActive
+                        ? 'Start defaults to ~30 min from now · workers alerted faster'
+                        : 'Turn on for cover in ~30 minutes · clock starts now',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      height: 1.35,
+                      color: isActive
+                          ? Colors.white.withValues(alpha: 0.92)
+                          : AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (isActive) {
+      return SoftPulse(child: content);
+    }
+    return content;
   }
 }

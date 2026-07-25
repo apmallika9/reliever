@@ -255,7 +255,7 @@ class PushNotificationService extends ChangeNotifier {
         return;
       }
       GoRouter.of(ctx).go('/');
-      GoRouter.of(ctx).push('/shifts/$shiftId/candidates');
+      GoRouter.of(ctx).push('/shifts/$shiftId/searching');
     });
   }
 

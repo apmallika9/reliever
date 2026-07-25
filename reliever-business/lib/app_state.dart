@@ -19,7 +19,10 @@ class AppState extends ChangeNotifier {
     _placesRepository = PlacesRepository(_apiClient);
     _push = PushNotificationService(
       _shopRepository,
-      onShiftActivity: (_) => refreshShifts(),
+      onShiftActivity: (_) async {
+        await refreshShifts();
+        await refreshMatchingInsights();
+      },
     );
   }
 
@@ -31,6 +34,7 @@ class AppState extends ChangeNotifier {
   late final PushNotificationService _push;
 
   List<Shift> _shifts = [];
+  MatchingInsights? _matchingInsights;
   BusinessProfile? _profile;
   String? _phone;
   String? _pendingOwnerName;
@@ -40,6 +44,7 @@ class AppState extends ChangeNotifier {
   bool _isLoading = false;
 
   List<Shift> get shifts => List.unmodifiable(_shifts);
+  MatchingInsights? get matchingInsights => _matchingInsights;
   BusinessProfile? get profile => _profile;
   String? get phone => _phone;
   String? get pendingOwnerName => _pendingOwnerName;
@@ -82,7 +87,11 @@ class AppState extends ChangeNotifier {
         _isAuthenticated = true;
         if (_onboardingComplete) {
           try {
-            await Future.wait([refreshShifts(), loadProfile()]);
+            await Future.wait([
+              refreshShifts(),
+              loadProfile(),
+              refreshMatchingInsights(),
+            ]);
             await _push.syncTokenIfAuthenticated();
           } on ApiException catch (error) {
             if (error.statusCode == 401 || error.statusCode == 403) {
@@ -121,7 +130,11 @@ class AppState extends ChangeNotifier {
     _isAuthenticated = true;
     _onboardingComplete = session.onboardingComplete;
     if (_onboardingComplete) {
-      await Future.wait([refreshShifts(), loadProfile()]);
+      await Future.wait([
+        refreshShifts(),
+        loadProfile(),
+        refreshMatchingInsights(),
+      ]);
       await _push.enableNotifications();
     }
     notifyListeners();
@@ -147,6 +160,7 @@ class AppState extends ChangeNotifier {
     _phone = null;
     _pendingOwnerName = null;
     _shifts = [];
+    _matchingInsights = null;
   }
 
   Future<void> completeOnboarding({
@@ -178,6 +192,7 @@ class AppState extends ChangeNotifier {
       _onboardingComplete = true;
       await _apiClient.tokenStorage.setOnboardingComplete(true);
       await refreshShifts();
+      await refreshMatchingInsights();
       await _push.enableNotifications();
     } finally {
       _setLoading(false);
@@ -236,6 +251,15 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  Future<void> refreshMatchingInsights() async {
+    try {
+      _matchingInsights = await _shiftRepository.getMatchingInsights();
+      notifyListeners();
+    } catch (_) {
+      // Insights are optional on home; card shows placeholders on failure.
+    }
+  }
+
   Future<Shift> createShift({
     required String roleTitle,
     required DateTime shiftDate,
@@ -271,6 +295,10 @@ class AppState extends ChangeNotifier {
     return _shiftRepository.listCandidates(shiftId);
   }
 
+  Future<SearchProgress> loadSearchProgress(String shiftId) {
+    return _shiftRepository.getSearchProgress(shiftId);
+  }
+
   Future<Shift> assignWorker(String shiftId, WorkerCandidate worker) async {
     _setLoading(true);
     try {
@@ -282,10 +310,10 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  Future<Shift> completeShift(String shiftId) async {
+  Future<Shift> rateWorker(String shiftId, int stars) async {
     _setLoading(true);
     try {
-      final updated = await _shiftRepository.completeShift(shiftId);
+      final updated = await _shiftRepository.rateWorker(shiftId, stars);
       _replaceShift(updated);
       return updated;
     } finally {

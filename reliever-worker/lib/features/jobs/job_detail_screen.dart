@@ -111,7 +111,27 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      appBar: AppBar(title: const Text('Job details')),
+      appBar: AppBar(
+        title: const Text('Job details'),
+        leading: IconButton(
+          tooltip: 'Home',
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () {
+            if (context.canPop()) {
+              context.pop();
+            } else {
+              context.go(AppRoutes.home);
+            }
+          },
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'Home',
+            icon: const Icon(Icons.home_outlined),
+            onPressed: () => context.go(AppRoutes.home),
+          ),
+        ],
+      ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
@@ -137,22 +157,60 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
           : SafeArea(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                child: FilledButton(
-                  onPressed: _acting ? null : _toggleInterest,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: _job!.interested
-                        ? AppColors.textSecondary
-                        : AppColors.accent,
-                  ),
-                  child: _acting
-                      ? const SizedBox(
-                          height: 22,
-                          width: 22,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Text(
-                          _job!.interested ? 'Withdraw interest' : 'Accept job',
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (_job!.interested) ...[
+                      Text(
+                        'Shop will choose. You can withdraw until assigned.',
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.dmSans(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.textSecondary,
+                          height: 1.35,
                         ),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                    if (_job!.interested)
+                      OutlinedButton(
+                        onPressed: _acting ? null : _toggleInterest,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.textSecondary,
+                          side: BorderSide(
+                            color: AppColors.textSecondary.withValues(alpha: 0.45),
+                          ),
+                          minimumSize: const Size(double.infinity, 52),
+                        ),
+                        child: _acting
+                            ? const SizedBox(
+                                height: 22,
+                                width: 22,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Text('Withdraw interest'),
+                      )
+                    else
+                      FilledButton(
+                        onPressed: _acting ? null : _toggleInterest,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          foregroundColor: Colors.white,
+                        ),
+                        child: _acting
+                            ? const SizedBox(
+                                height: 22,
+                                width: 22,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Text('Accept'),
+                      ),
+                  ],
                 ),
               ),
             ),
@@ -254,10 +312,12 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
         if (job.interested && !expired) ...[
           const SizedBox(height: 12),
           Text(
-            'You have expressed interest in this shift.',
-            style: TextStyle(
-              color: AppColors.accent.withValues(alpha: 0.95),
+            'Interest sent — shop will choose. You can withdraw until assigned.',
+            style: GoogleFonts.dmSans(
+              color: AppColors.success,
               fontWeight: FontWeight.w600,
+              fontSize: 14,
+              height: 1.35,
             ),
           ),
         ],
@@ -284,7 +344,7 @@ class _DetailRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 20, color: AppColors.accent),
+          Icon(icon, size: 20, color: AppColors.primary),
           const SizedBox(width: 12),
           Expanded(
             child: Column(

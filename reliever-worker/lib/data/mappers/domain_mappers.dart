@@ -38,6 +38,45 @@ String availabilityToApi(AvailabilityStatus status) => switch (status) {
       AvailabilityStatus.availableNow => 'AVAILABLE_NOW',
     };
 
+WorkerVehicle parseWorkerVehicle(String? value) {
+  if (value == null) return WorkerVehicle.bike;
+  final normalized = value.toUpperCase();
+  return WorkerVehicle.values.firstWhere(
+    (v) => v.name.toUpperCase() == normalized,
+    orElse: () => WorkerVehicle.bike,
+  );
+}
+
+String workerVehicleToApi(WorkerVehicle vehicle) => vehicle.name.toUpperCase();
+
+/// Parses API LocalTime (`20:00:00` / `20:00`) to minutes from midnight.
+int? parseLocalTimeMinutes(String? value) {
+  if (value == null || value.isEmpty) return null;
+  final parts = value.split(':');
+  if (parts.length < 2) return null;
+  final hour = int.tryParse(parts[0]);
+  final minute = int.tryParse(parts[1]);
+  if (hour == null || minute == null) return null;
+  return hour * 60 + minute;
+}
+
+String? localTimeMinutesToApi(int? minutes) {
+  if (minutes == null) return null;
+  final hour = (minutes ~/ 60).clamp(0, 23);
+  final minute = (minutes % 60).clamp(0, 59);
+  return '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}:00';
+}
+
+String formatAvailableUntil(int? minutes) {
+  if (minutes == null) return '—';
+  final hour24 = minutes ~/ 60;
+  final minute = minutes % 60;
+  final period = hour24 >= 12 ? 'PM' : 'AM';
+  final hour12 = hour24 % 12 == 0 ? 12 : hour24 % 12;
+  if (minute == 0) return '$hour12 $period';
+  return '$hour12:${minute.toString().padLeft(2, '0')} $period';
+}
+
 ShiftStatus parseShiftStatus(String value) {
   final normalized = value.toUpperCase();
   return ShiftStatus.values.firstWhere(
@@ -89,6 +128,8 @@ WorkerProfile profileFromJson(Map<String, dynamic> json) {
     availabilityStatus: parseAvailability(
       json['availabilityStatus'] as String? ?? 'UNAVAILABLE',
     ),
+    availableUntilMinutes: parseLocalTimeMinutes(json['availableUntil'] as String?),
+    vehicle: parseWorkerVehicle(json['vehicle'] as String?),
     ratingAvg: (json['ratingAvg'] as num?)?.toDouble() ?? 0,
     completedShifts: json['completedShifts'] as int? ?? 0,
     workRadiusKm: json['workRadiusKm'] as int? ?? 5,
@@ -162,5 +203,17 @@ MyShift myShiftFromJson(Map<String, dynamic> json) {
     urgent: json['urgent'] as bool? ?? false,
     status: parseShiftStatus(json['status'] as String),
     workerRelation: json['workerRelation'] as String? ?? 'INTERESTED',
+    paymentStatus: json['paymentStatus'] as String? ?? 'PENDING',
+    lateArrival: json['lateArrival'] as bool? ?? false,
+    shopRatingStars: json['shopRatingStars'] as int?,
+    workerRatingStars: json['workerRatingStars'] as int?,
+  );
+}
+
+LiveAvailability liveAvailabilityFromJson(Map<String, dynamic> json) {
+  return LiveAvailability(
+    businessesSearching: json['businessesSearching'] as int? ?? 0,
+    matchingYourSkills: json['matchingYourSkills'] as int? ?? 0,
+    estimatedNextJobMinutes: json['estimatedNextJobMinutes'] as int? ?? 55,
   );
 }

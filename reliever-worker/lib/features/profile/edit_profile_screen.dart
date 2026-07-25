@@ -12,6 +12,7 @@ import '../../models/models.dart';
 import '../../data/repositories/places_repository.dart';
 import '../../widgets/place_search_field.dart';
 import '../../widgets/saved_location_card.dart';
+import '../../widgets/skills_checklist.dart';
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
@@ -22,12 +23,13 @@ class EditProfileScreen extends StatefulWidget {
 
 class _EditProfileScreenState extends State<EditProfileScreen> {
   late final TextEditingController _nameController;
-  late final TextEditingController _skillsController;
   late final TextEditingController _locationSearchController;
-  late Set<ShopType> _categories;
+  late Set<WorkerSkill> _skills;
   late WorkerGender _gender;
   late AvailabilityStatus _availability;
   late double _radiusKm;
+  late TimeOfDay _availableUntil;
+  late WorkerVehicle _vehicle;
   double? _latitude;
   double? _longitude;
   String _locationLabel = 'Not set';
@@ -52,11 +54,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     super.initState();
     final p = appState.profile;
     _nameController = TextEditingController(text: p?.fullName ?? '');
-    _skillsController = TextEditingController(text: p?.skills ?? '');
-    _categories = {...?p?.preferredCategories};
+    _skills = parseWorkerSkills(p?.skills ?? '');
     _gender = p?.gender ?? WorkerGender.unspecified;
     _availability = p?.availabilityStatus ?? AvailabilityStatus.available;
     _radiusKm = (p?.workRadiusKm ?? 5).toDouble();
+    final untilMins = p?.availableUntilMinutes ?? (20 * 60);
+    _availableUntil = TimeOfDay(hour: untilMins ~/ 60, minute: untilMins % 60);
+    _vehicle = p?.vehicle ?? WorkerVehicle.bike;
     _latitude = p?.latitude;
     _longitude = p?.longitude;
     if (p?.locationLabel != null && p!.locationLabel!.trim().isNotEmpty) {
@@ -139,7 +143,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   @override
   void dispose() {
     _nameController.dispose();
-    _skillsController.dispose();
     _locationSearchController.dispose();
     super.dispose();
   }
@@ -176,13 +179,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   Future<void> _save() async {
     if (_saving) return;
     final name = _nameController.text.trim();
-    final skills = _skillsController.text.trim();
-    if (name.isEmpty || skills.isEmpty || _categories.isEmpty) {
+    if (name.isEmpty || _skills.isEmpty) {
       showApiError(
         context,
-        ApiException.network(
-          'Name, skills, and at least one category are required',
-        ),
+        ApiException.network('Name and at least one skill are required'),
       );
       return;
     }
@@ -200,11 +200,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     try {
       await appState.updateProfile(
         fullName: name,
-        skills: skills,
-        preferredCategories: _categories.toList(),
+        skills: encodeWorkerSkills(_skills),
+        preferredCategories: preferredCategoriesFromSkills(_skills),
         gender: _gender,
         availabilityStatus: _availability,
         workRadiusKm: _radiusKm.round(),
+        availableUntilMinutes:
+            _availableUntil.hour * 60 + _availableUntil.minute,
+        vehicle: _vehicle,
         latitude: _latitude,
         longitude: _longitude,
         locationLabel: _locationLabelForSave(),
@@ -233,51 +236,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               prefixIcon: Icon(Icons.person_outline),
             ),
           ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _skillsController,
-            maxLines: 2,
-            decoration: const InputDecoration(
-              labelText: 'Skills',
-              helperText: 'Used when matching shift skill requirements',
-              prefixIcon: Icon(Icons.handyman_outlined),
-            ),
-          ),
-          const SizedBox(height: 20),
-          const Text(
-            'Preferred categories',
-            style: TextStyle(fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: 4),
-          const Text(
-            'Shifts outside these categories are filtered out',
-            style: TextStyle(
-              color: AppColors.textSecondary,
-              fontSize: 13,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: ShopType.values.map((type) {
-              final selected = _categories.contains(type);
-              return FilterChip(
-                label: Text(type.label),
-                selected: selected,
-                selectedColor: AppColors.accent.withValues(alpha: 0.18),
-                checkmarkColor: AppColors.accent,
-                onSelected: (value) {
-                  setState(() {
-                    if (value) {
-                      _categories.add(type);
-                    } else {
-                      _categories.remove(type);
-                    }
-                  });
-                },
-              );
-            }).toList(),
+          const SizedBox(height: 24),
+          SkillsChecklist(
+            selected: _skills,
+            onChanged: (next) => setState(() {
+              _skills
+                ..clear()
+                ..addAll(next);
+            }),
           ),
           const SizedBox(height: 20),
           DropdownButtonFormField<WorkerGender>(
@@ -309,9 +275,38 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               if (value != null) setState(() => _availability = value);
             },
           ),
+          const SizedBox(height: 16),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.schedule_outlined),
+            title: const Text('Available until'),
+            subtitle: Text(_availableUntil.format(context)),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () async {
+              final picked = await showTimePicker(
+                context: context,
+                initialTime: _availableUntil,
+              );
+              if (picked != null) setState(() => _availableUntil = picked);
+            },
+          ),
+          const SizedBox(height: 8),
+          DropdownButtonFormField<WorkerVehicle>(
+            initialValue: _vehicle,
+            decoration: const InputDecoration(
+              labelText: 'Vehicle',
+              prefixIcon: Icon(Icons.two_wheeler_outlined),
+            ),
+            items: WorkerVehicle.values
+                .map((v) => DropdownMenuItem(value: v, child: Text(v.label)))
+                .toList(),
+            onChanged: (value) {
+              if (value != null) setState(() => _vehicle = value);
+            },
+          ),
           const SizedBox(height: 20),
           Text(
-            'Work radius: ${_radiusKm.round()} km',
+            'Can travel: ${_radiusKm.round()} km',
             style: const TextStyle(fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 4),

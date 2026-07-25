@@ -122,7 +122,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     return Scaffold(
       backgroundColor: Colors.transparent,
       appBar: AppBar(
-        title: const Text('Edit profile'),
+        title: const Text('Business Profile'),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.go(AppRoutes.profile),
@@ -184,7 +184,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             controller: _addressController,
             helperText: _latitude != null && _longitude != null
                 ? 'Pinned on map (${_latitude!.toStringAsFixed(4)}, ${_longitude!.toStringAsFixed(4)})'
-                : 'Pick a suggestion to pin coordinates for worker matching',
+                : 'Pick a suggestion to pin coordinates for nearby worker alerts',
             onManualEdit: () {
               setState(() {
                 _latitude = null;

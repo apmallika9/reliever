@@ -9,5 +9,6 @@ abstract final class AppRoutes {
   static const postShift = '/post-shift';
   static const editShift = '/shifts/:id/edit';
   static const shiftDetail = '/shifts/:id';
+  static const searchProgress = '/shifts/:id/searching';
   static const candidates = '/shifts/:id/candidates';
 }

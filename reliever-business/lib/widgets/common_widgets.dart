@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../models/models.dart';
 import '../core/theme/app_theme.dart';
+import 'worker_badges.dart';
 
 class ShiftStatusChip extends StatelessWidget {
   const ShiftStatusChip({
@@ -51,7 +52,7 @@ class ShiftStatusChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
-        status.label,
+        status.chipLabel,
         style: GoogleFonts.dmSans(
           color: color,
           fontSize: 12,
@@ -129,6 +130,7 @@ class WorkerCard extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(
+                          '${candidate.reliabilityScore}% Reliability · '
                           '${candidate.rating.toStringAsFixed(1)} ★ · '
                           '${candidate.completedShifts} shifts · '
                           '${candidate.distanceKm.toStringAsFixed(1)} km',
@@ -136,6 +138,27 @@ class WorkerCard extends StatelessWidget {
                             color: AppColors.textSecondary,
                             fontSize: 13,
                           ),
+                        ),
+                        Builder(
+                          builder: (context) {
+                            final badges = candidate.badges.isNotEmpty
+                                ? badgesFromCodes(candidate.badges)
+                                : computeWorkerBadges(
+                                    ratingAvg: candidate.rating,
+                                    completedShifts: candidate.completedShifts,
+                                    verified: candidate.isVerified,
+                                  );
+                            if (badges.isEmpty) {
+                              return const SizedBox.shrink();
+                            }
+                            return Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: WorkerBadgeChips(
+                                compact: true,
+                                badges: badges,
+                              ),
+                            );
+                          },
                         ),
                         if (candidate.hasAccepted) ...[
                           const SizedBox(height: 6),

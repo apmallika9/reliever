@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import '../../app_state.dart';
 import '../../core/formatting/shift_stats.dart';
@@ -11,7 +12,10 @@ import '../../core/network/api_exception.dart';
 import '../../core/push/push_notification_service.dart';
 import '../../core/router/app_routes.dart';
 import '../../core/theme/app_theme.dart';
+import '../../data/mappers/domain_mappers.dart';
 import '../../models/models.dart';
+import '../../widgets/fade_slide_in.dart';
+import '../../widgets/worker_badges.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -87,6 +91,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) {
     final profile = appState.profile;
     final stats = computeWorkerShiftStats(appState.myShifts);
+    final trust = computeWorkerReliabilityScore(
+      profile: profile,
+      shifts: appState.myShifts,
+    );
+    final badges = badgesForProfile(profile, verified: true);
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -127,6 +136,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   padding: const EdgeInsets.all(20),
                   children: [
                     _ProfileHeader(profile: profile),
+                    const SizedBox(height: 20),
+                    FadeSlideIn(child: _ReliabilityScoreCard(score: trust)),
+                    if (badges.isNotEmpty) ...[
+                      const SizedBox(height: 16),
+                      FadeSlideIn(
+                        delay: const Duration(milliseconds: 80),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Badges',
+                              style: GoogleFonts.fraunces(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            WorkerBadgeChips(badges: badges),
+                          ],
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 16),
                     _JobAlertsBanner(
                       status: appState.push.status,
@@ -181,8 +212,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       const SizedBox(height: 16),
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
-                        title: const Text('Available for jobs'),
-                        subtitle: Text(profile.availabilityStatus.label),
+                        title: Text(
+                          profile.availabilityStatus !=
+                                  AvailabilityStatus.unavailable
+                              ? 'Available'
+                              : 'Unavailable',
+                        ),
+                        subtitle: Text(
+                          profile.availabilityStatus !=
+                                  AvailabilityStatus.unavailable
+                              ? 'Until ${formatAvailableUntil(profile.availableUntilMinutes ?? 20 * 60)} · '
+                                  'Can travel ${profile.workRadiusKm} km · '
+                                  '${profile.vehicle.label}'
+                              : 'Turn on to receive nearby job offers',
+                        ),
                         value: profile.availabilityStatus !=
                             AvailabilityStatus.unavailable,
                         activeThumbColor: AppColors.accent,
@@ -194,20 +237,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     ],
                     const SizedBox(height: 24),
-                    const Text(
-                      'Work summary',
-                      style: TextStyle(
-                        fontSize: 18,
+                    Text(
+                      'Earnings',
+                      style: GoogleFonts.fraunces(
+                        fontSize: 20,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 12),
                     _WorkSummaryCard(stats: stats),
                     const SizedBox(height: 24),
-                    const Text(
+                    Text(
                       'Worker',
-                      style: TextStyle(
-                        fontSize: 18,
+                      style: GoogleFonts.fraunces(
+                        fontSize: 20,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -230,20 +273,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                         _InfoRow(
                           icon: Icons.handyman_outlined,
-                          label: 'Skills',
+                          label: 'What you can do',
                           value: profile?.skills.isNotEmpty == true
                               ? profile!.skills
                               : '—',
                         ),
                         _InfoRow(
                           icon: Icons.category_outlined,
-                          label: 'Categories',
+                          label: 'Shop types',
                           value: profile != null &&
                                   profile.preferredCategories.isNotEmpty
                               ? profile.preferredCategories
                                   .map((c) => c.label)
                                   .join(', ')
-                              : '—',
+                              : 'Any',
                         ),
                         _InfoRow(
                           icon: Icons.wc_outlined,
@@ -287,6 +330,185 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                   ],
                 ),
+    );
+  }
+}
+
+class _ReliabilityScoreCard extends StatelessWidget {
+  const _ReliabilityScoreCard({required this.score});
+
+  final WorkerReliabilityScore score;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(22, 24, 22, 22),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color(0xFF073A6B),
+            AppColors.primary,
+            Color(0xFF3D8FD1),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: 0.28),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _StarRow(rating: score.starRating),
+          const SizedBox(height: 14),
+          Text(
+            'Reliability Score',
+            style: GoogleFonts.dmSans(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: Colors.white.withValues(alpha: 0.88),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '${score.percent}%',
+            style: GoogleFonts.fraunces(
+              fontSize: 56,
+              fontWeight: FontWeight.w700,
+              color: Colors.white,
+              height: 1.05,
+              letterSpacing: -1.5,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Built from how you show up for shops',
+            style: GoogleFonts.dmSans(
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              color: Colors.white.withValues(alpha: 0.72),
+            ),
+          ),
+          const SizedBox(height: 22),
+          _ReliabilityFactor(
+            label: 'On-time arrival',
+            value: score.onTimeLabel,
+            strength: score.onTimePercent,
+          ),
+          const SizedBox(height: 14),
+          _ReliabilityFactor(
+            label: 'Shift completion',
+            value: '${score.completedJobs} jobs · ${score.completionPercent}%',
+            strength: score.completionPercent,
+          ),
+          const SizedBox(height: 14),
+          _ReliabilityFactor(
+            label: 'Employer ratings',
+            value: score.starRating.toStringAsFixed(1),
+            strength: score.ratingPercent,
+          ),
+          const SizedBox(height: 14),
+          _ReliabilityFactor(
+            label: 'Low cancellation',
+            value: score.cancellationLabel,
+            strength: score.lowCancellationPercent,
+          ),
+          const SizedBox(height: 14),
+          _ReliabilityFactor(
+            label: 'Quick response',
+            value: score.responseLabel,
+            strength: score.responsePercent,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ReliabilityFactor extends StatelessWidget {
+  const _ReliabilityFactor({
+    required this.label,
+    required this.value,
+    required this.strength,
+  });
+
+  final String label;
+  final String value;
+  final int strength;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                style: GoogleFonts.dmSans(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w500,
+                  color: Colors.white.withValues(alpha: 0.78),
+                ),
+              ),
+            ),
+            Text(
+              value,
+              style: GoogleFonts.dmSans(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(999),
+          child: LinearProgressIndicator(
+            value: (strength.clamp(0, 100)) / 100,
+            minHeight: 4,
+            backgroundColor: Colors.white.withValues(alpha: 0.18),
+            valueColor: AlwaysStoppedAnimation<Color>(
+              Colors.white.withValues(alpha: 0.92),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _StarRow extends StatelessWidget {
+  const _StarRow({required this.rating});
+
+  final double rating;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: List.generate(5, (index) {
+        final filled = rating >= index + 1;
+        final half = !filled && rating > index && rating < index + 1;
+        return Padding(
+          padding: EdgeInsets.only(right: index == 4 ? 0 : 4),
+          child: Icon(
+            half ? Icons.star_half_rounded : Icons.star_rounded,
+            size: 28,
+            color: filled || half
+                ? const Color(0xFFFBBF24)
+                : Colors.white.withValues(alpha: 0.28),
+          ),
+        );
+      }),
     );
   }
 }

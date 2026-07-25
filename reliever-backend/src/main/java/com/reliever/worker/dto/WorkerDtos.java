@@ -5,6 +5,7 @@ import com.reliever.common.domain.ShiftStatus;
 import com.reliever.common.domain.ShopType;
 import com.reliever.worker.domain.AvailabilityStatus;
 import com.reliever.worker.domain.WorkerGender;
+import com.reliever.worker.domain.WorkerVehicle;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -27,6 +28,8 @@ public final class WorkerDtos {
             List<ShopType> preferredCategories,
             WorkerGender gender,
             @NotNull AvailabilityStatus availabilityStatus,
+            LocalTime availableUntil,
+            WorkerVehicle vehicle,
             Double latitude,
             Double longitude,
             @Size(max = 255) String locationLabel,
@@ -42,6 +45,8 @@ public final class WorkerDtos {
             List<ShopType> preferredCategories,
             WorkerGender gender,
             AvailabilityStatus availabilityStatus,
+            LocalTime availableUntil,
+            WorkerVehicle vehicle,
             double ratingAvg,
             int completedShifts,
             Double latitude,
@@ -104,7 +109,32 @@ public final class WorkerDtos {
             int payInr,
             boolean urgent,
             ShiftStatus status,
-            String workerRelation
+            String workerRelation,
+            String paymentStatus,
+            boolean lateArrival,
+            Integer shopRatingStars,
+            Integer workerRatingStars
+    ) {
+    }
+
+    public record LiveAvailabilityResponse(
+            int businessesSearching,
+            int matchingYourSkills,
+            int estimatedNextJobMinutes
+    ) {
+    }
+
+    public record VerifyOtpRequest(
+            @NotBlank @jakarta.validation.constraints.Pattern(
+                    regexp = "^\\d{6}$",
+                    message = "OTP must be 6 digits"
+            ) String otp
+    ) {
+    }
+
+    public record RateShopRequest(
+            @jakarta.validation.constraints.Min(1) @jakarta.validation.constraints.Max(5) int stars,
+            @Size(max = 500) String comment
     ) {
     }
 }

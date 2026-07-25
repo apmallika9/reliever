@@ -91,19 +91,80 @@ Shift shiftFromJson(Map<String, dynamic> json) {
     isUrgent: json['urgent'] as bool? ?? false,
     assignedWorkerName: json['assignedWorkerName'] as String?,
     interestedWorkerCount: json['interestedWorkerCount'] as int? ?? 0,
+    nearbyWorkerCount: json['nearbyWorkerCount'] as int?,
+    expectedMatchMinutes: json['expectedMatchMinutes'] as int?,
+    estimatedArrivalMinutes: json['estimatedArrivalMinutes'] as int?,
+    startOtp: json['startOtp'] as String?,
+    endOtp: json['endOtp'] as String?,
+    paymentStatus: json['paymentStatus'] as String? ?? 'PENDING',
+    lateArrival: json['lateArrival'] as bool? ?? false,
+    workerRatingStars: json['workerRatingStars'] as int?,
+    shopRatingStars: json['shopRatingStars'] as int?,
+  );
+}
+
+MatchingInsights matchingInsightsFromJson(Map<String, dynamic> json) {
+  return MatchingInsights(
+    estimatedArrivalMinutes: json['estimatedArrivalMinutes'] as int?,
+    arrivalShiftRole: json['arrivalShiftRole'] as String?,
+    arrivalShiftId: json['arrivalShiftId'] as String?,
+    nearbyWorkerCount: json['nearbyWorkerCount'] as int? ?? 0,
+    likelyMatchMinutes: json['likelyMatchMinutes'] as int?,
+    matchShiftRole: json['matchShiftRole'] as String?,
+    matchShiftId: json['matchShiftId'] as String?,
+    verifiedWorkersOnline: json['verifiedWorkersOnline'] as int? ?? 0,
+    averageResponseMinutes: json['averageResponseMinutes'] as int?,
+    averageArrivalMinutes: json['averageArrivalMinutes'] as int?,
+    categoryWorkersAvailable: json['categoryWorkersAvailable'] as int? ?? 0,
+    generalWorkersAvailable: json['generalWorkersAvailable'] as int? ?? 0,
+    shopCategoryLabel: json['shopCategoryLabel'] as String? ?? 'Worker',
+  );
+}
+
+SearchProgress searchProgressFromJson(Map<String, dynamic> json) {
+  return SearchProgress(
+    shiftId: json['shiftId'] as String,
+    roleTitle: json['roleTitle'] as String,
+    status: parseShiftStatus(json['status'] as String),
+    isUrgent: json['urgent'] as bool? ?? false,
+    workersNotified: json['workersNotified'] as int? ?? 0,
+    workersViewed: json['workersViewed'] as int? ?? 0,
+    workersAccepted: json['workersAccepted'] as int? ?? 0,
+    searching: json['searching'] as bool? ?? true,
   );
 }
 
 WorkerCandidate candidateFromJson(Map<String, dynamic> json) {
+  final rating = (json['rating'] as num?)?.toDouble() ?? 0;
+  final completed = json['completedShifts'] as int? ?? 0;
+  final verified = json['verified'] as bool? ?? false;
+  final rawBadges = (json['badges'] as List<dynamic>? ?? [])
+      .map((e) => e.toString())
+      .toList();
   return WorkerCandidate(
     id: json['workerId'] as String,
     name: json['workerName'] as String? ?? 'Worker',
-    rating: (json['rating'] as num?)?.toDouble() ?? 0,
-    completedShifts: json['completedShifts'] as int? ?? 0,
+    rating: rating,
+    completedShifts: completed,
     distanceKm: (json['distanceKm'] as num?)?.toDouble() ?? 0,
-    isVerified: json['verified'] as bool? ?? false,
+    isVerified: verified,
     hasAccepted: true,
+    badges: rawBadges,
+    reliabilityScore: json['reliabilityScore'] as int? ??
+        _estimateReliability(rating, completed),
   );
+}
+
+int _estimateReliability(double rating, int completed) {
+  final effective = rating > 0 ? rating : (completed == 0 ? 5.0 : 4.5);
+  final ratingPct = (effective / 5.0) * 100;
+  final onTime = 100;
+  final completion = 100;
+  final lowCancel = 100;
+  final response = completed == 0 ? 100 : 92;
+  return ((onTime + completion + ratingPct + lowCancel + response) / 5)
+      .round()
+      .clamp(0, 100);
 }
 
 String shopTypeToApi(ShopType type) => type.name.toUpperCase();

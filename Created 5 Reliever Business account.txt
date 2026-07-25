@@ -1,0 +1,28 @@
+Created 5 Reliever Business accounts — one per category, all around Whitefield/Bangalore:
+
+Category	Shop	Owner	Phone	Locality
+Grocery
+Fresh Mart Whitefield
+Ravi Kumar
++919900000201
+Whitefield
+Pharmacy
+CityCare Pharmacy
+Priya Menon
++919900000202
+Whitefield
+Bakery
+Golden Crust Bakery
+Arjun Singh
++919900000203
+Varthur
+Restaurant
+Spice Route Kitchen
+Meera Nair
++919900000204
+Brookfield
+Salon
+Glow Studio Salon
+Anita Desai
++919900000205
+Mahadevapura
