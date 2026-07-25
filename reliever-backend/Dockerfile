@@ -10,6 +10,7 @@ WORKDIR /workspace
 
 COPY mvnw pom.xml ./
 COPY .mvn .mvn
+COPY config config
 RUN chmod +x mvnw
 
 COPY src src
