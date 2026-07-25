@@ -14,7 +14,8 @@ COPY config config
 RUN chmod +x mvnw
 
 COPY src src
-RUN ./mvnw -q -B -DskipTests package \
+# Skip Checkstyle in image builds (run it in CI/local). Keeps Docker packaging focused on the jar.
+RUN ./mvnw -q -B -DskipTests -Dcheckstyle.skip=true package \
     && cp target/reliever-backend-*.jar /workspace/app.jar
 
 FROM eclipse-temurin:21-jre-alpine AS runtime
