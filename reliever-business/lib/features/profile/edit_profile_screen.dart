@@ -18,11 +18,11 @@ class EditProfileScreen extends StatefulWidget {
 
 class _EditProfileScreenState extends State<EditProfileScreen> {
   final _ownerNameController = TextEditingController();
-  final _shopNameController = TextEditingController();
+  final _businessNameController = TextEditingController();
   final _addressController = TextEditingController();
   final _localityController = TextEditingController();
   final _phoneController = TextEditingController();
-  ShopType _shopType = ShopType.grocery;
+  BusinessType _businessType = BusinessType.grocery;
   double? _latitude;
   double? _longitude;
   bool _saving = false;
@@ -45,21 +45,21 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   void _applyProfile(BusinessProfile profile) {
     _ownerNameController.text = profile.ownerName;
-    _shopNameController.text = profile.shop.name;
-    _addressController.text = profile.shop.address;
-    _localityController.text = profile.shop.locality;
+    _businessNameController.text = profile.business.name;
+    _addressController.text = profile.business.address;
+    _localityController.text = profile.business.locality;
     _phoneController.text = profile.phone.isNotEmpty
         ? profile.phone
         : (appState.phone ?? '');
-    _shopType = profile.shop.type;
-    _latitude = profile.shop.latitude;
-    _longitude = profile.shop.longitude;
+    _businessType = profile.business.type;
+    _latitude = profile.business.latitude;
+    _longitude = profile.business.longitude;
   }
 
   @override
   void dispose() {
     _ownerNameController.dispose();
-    _shopNameController.dispose();
+    _businessNameController.dispose();
     _addressController.dispose();
     _localityController.dispose();
     _phoneController.dispose();
@@ -70,12 +70,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     if (_saving) return;
 
     final ownerName = _ownerNameController.text.trim();
-    final shopName = _shopNameController.text.trim();
+    final businessName = _businessNameController.text.trim();
     final address = _addressController.text.trim();
     final locality = _localityController.text.trim();
 
     if (ownerName.isEmpty ||
-        shopName.isEmpty ||
+        businessName.isEmpty ||
         address.isEmpty ||
         locality.isEmpty) {
       setState(() => _formError = 'Please fill in all required fields');
@@ -90,8 +90,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     try {
       await appState.updateProfile(
         ownerName: ownerName,
-        shopName: shopName,
-        shopType: _shopType,
+        businessName: businessName,
+        businessType: _businessType,
         addressLine: address,
         locality: locality,
         latitude: _latitude,
@@ -151,22 +151,22 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           ),
           const SizedBox(height: 16),
           TextField(
-            controller: _shopNameController,
+            controller: _businessNameController,
             textCapitalization: TextCapitalization.words,
             decoration: const InputDecoration(
-              labelText: 'Shop name *',
+              labelText: 'Business name *',
               prefixIcon: Icon(Icons.store_outlined),
             ),
           ),
           const SizedBox(height: 16),
-          DropdownButtonFormField<ShopType>(
-            key: ValueKey(_shopType),
-            initialValue: _shopType,
+          DropdownButtonFormField<BusinessType>(
+            key: ValueKey(_businessType),
+            initialValue: _businessType,
             decoration: const InputDecoration(
-              labelText: 'Shop type *',
+              labelText: 'Business type *',
               prefixIcon: Icon(Icons.category_outlined),
             ),
-            items: ShopType.values
+            items: BusinessType.values
                 .map(
                   (type) => DropdownMenuItem(
                     value: type,
@@ -175,7 +175,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 )
                 .toList(),
             onChanged: (value) {
-              if (value != null) setState(() => _shopType = value);
+              if (value != null) setState(() => _businessType = value);
             },
           ),
           const SizedBox(height: 16),

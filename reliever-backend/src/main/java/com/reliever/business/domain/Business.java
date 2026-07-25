@@ -1,7 +1,7 @@
-package com.reliever.shop.domain;
+package com.reliever.business.domain;
 
 import com.reliever.common.domain.AuditableEntity;
-import com.reliever.common.domain.ShopType;
+import com.reliever.common.domain.BusinessType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -12,8 +12,8 @@ import jakarta.persistence.Table;
 import java.util.UUID;
 
 @Entity
-@Table(name = "shops")
-public class Shop extends AuditableEntity {
+@Table(name = "businesses")
+public class Business extends AuditableEntity {
 
     @Id
     private UUID id;
@@ -24,9 +24,10 @@ public class Shop extends AuditableEntity {
     @Column(nullable = false, length = 160)
     private String name;
 
+    /** Venue category (grocery, pharmacy, …). */
     @Enumerated(EnumType.STRING)
-    @Column(name = "shop_type", nullable = false, length = 40)
-    private ShopType shopType;
+    @Column(name = "business_type", nullable = false, length = 40)
+    private BusinessType businessType;
 
     @Column(name = "address_line", nullable = false, length = 255)
     private String addressLine;
@@ -37,13 +38,13 @@ public class Shop extends AuditableEntity {
     private Double latitude;
     private Double longitude;
 
-    protected Shop() {
+    protected Business() {
     }
 
-    public Shop(
+    public Business(
             UUID ownerId,
             String name,
-            ShopType shopType,
+            BusinessType businessType,
             String addressLine,
             String locality,
             Double latitude,
@@ -52,7 +53,7 @@ public class Shop extends AuditableEntity {
         this.id = newId();
         this.ownerId = ownerId;
         this.name = name;
-        this.shopType = shopType;
+        this.businessType = businessType;
         this.addressLine = addressLine;
         this.locality = locality;
         this.latitude = latitude;
@@ -71,8 +72,8 @@ public class Shop extends AuditableEntity {
         return name;
     }
 
-    public ShopType getShopType() {
-        return shopType;
+    public BusinessType getBusinessType() {
+        return businessType;
     }
 
     public String getAddressLine() {
@@ -93,14 +94,14 @@ public class Shop extends AuditableEntity {
 
     public void updateDetails(
             String name,
-            ShopType shopType,
+            BusinessType businessType,
             String addressLine,
             String locality,
             Double latitude,
             Double longitude
     ) {
         this.name = name;
-        this.shopType = shopType;
+        this.businessType = businessType;
         this.addressLine = addressLine;
         this.locality = locality;
         this.latitude = latitude;

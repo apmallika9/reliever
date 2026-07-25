@@ -3,7 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../models/models.dart';
 
-/// Busy-shop morning: clear navy brand, warm daylight atmosphere.
+/// Busy-business morning: clear navy brand, warm daylight atmosphere.
 abstract final class AppColors {
   static const primary = Color(0xFF0A4D8C);
   static const primaryDark = Color(0xFF073A6B);

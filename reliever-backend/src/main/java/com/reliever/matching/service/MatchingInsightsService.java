@@ -11,8 +11,8 @@ import com.reliever.matching.dto.MatchingInsightsDtos.MatchingInsightsResponse;
 import com.reliever.matching.repository.ShiftInterestRepository;
 import com.reliever.matching.support.ShiftMatchCriteria;
 import com.reliever.matching.support.ShiftMatchingEstimator;
-import com.reliever.shop.domain.Shop;
-import com.reliever.shop.repository.ShopRepository;
+import com.reliever.business.domain.Business;
+import com.reliever.business.repository.BusinessRepository;
 import com.reliever.shift.domain.Shift;
 import com.reliever.shift.repository.ShiftRepository;
 import com.reliever.worker.domain.AvailabilityStatus;
@@ -34,20 +34,20 @@ public class MatchingInsightsService {
 
     private final ShiftRepository shiftRepository;
     private final ShiftInterestRepository shiftInterestRepository;
-    private final ShopRepository shopRepository;
+    private final BusinessRepository businessRepository;
     private final WorkerProfileRepository workerProfileRepository;
     private final UserRepository userRepository;
 
     public MatchingInsightsService(
             ShiftRepository shiftRepository,
             ShiftInterestRepository shiftInterestRepository,
-            ShopRepository shopRepository,
+            BusinessRepository businessRepository,
             WorkerProfileRepository workerProfileRepository,
             UserRepository userRepository
     ) {
         this.shiftRepository = shiftRepository;
         this.shiftInterestRepository = shiftInterestRepository;
-        this.shopRepository = shopRepository;
+        this.businessRepository = businessRepository;
         this.workerProfileRepository = workerProfileRepository;
         this.userRepository = userRepository;
     }
@@ -55,10 +55,10 @@ public class MatchingInsightsService {
     @Transactional(readOnly = true)
     public MatchingInsightsResponse getInsights() {
         AuthenticatedUser owner = SecurityUtils.requireUser();
-        Shop shop = shopRepository.findFirstByOwnerId(owner.userId())
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SHOP_NOT_FOUND", "Shop not found"));
+        Business business = businessRepository.findFirstByOwnerId(owner.userId())
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "BUSINESS_NOT_FOUND", "Business not found"));
 
-        List<Shift> shifts = shiftRepository.findByShopIdOrderByCreatedAtDesc(shop.getId());
+        List<Shift> shifts = shiftRepository.findByBusinessIdOrderByCreatedAtDesc(business.getId());
         LocalDateTime now = LocalDateTime.now();
         List<Shift> activeShifts = shifts.stream()
                 .filter(shift -> isActiveShift(shift, now))
@@ -66,9 +66,9 @@ public class MatchingInsightsService {
 
         List<WorkerProfile> workers = workerProfileRepository.findAll();
 
-        ArrivalInsight arrival = computeArrivalInsight(activeShifts, shop, workers);
-        MatchInsight match = computeMatchInsight(activeShifts, shop, workers);
-        ShopVicinityInsight vicinity = computeShopVicinityInsight(shop, workers);
+        ArrivalInsight arrival = computeArrivalInsight(activeShifts, business, workers);
+        MatchInsight match = computeMatchInsight(activeShifts, business, workers);
+        ShopVicinityInsight vicinity = computeShopVicinityInsight(business, workers);
 
         return new MatchingInsightsResponse(
                 arrival.minutes(),
@@ -83,13 +83,13 @@ public class MatchingInsightsService {
                 vicinity.averageArrivalMinutes(),
                 vicinity.categoryWorkersAvailable(),
                 vicinity.generalWorkersAvailable(),
-                vicinity.shopCategoryLabel()
+                vicinity.businessCategoryLabel()
         );
     }
 
-    private ShopVicinityInsight computeShopVicinityInsight(Shop shop, List<WorkerProfile> workers) {
-        if (shop.getLatitude() == null || shop.getLongitude() == null) {
-            return new ShopVicinityInsight(0, null, null, 0, 0, formatShopCategory(shop));
+    private ShopVicinityInsight computeShopVicinityInsight(Business business, List<WorkerProfile> workers) {
+        if (business.getLatitude() == null || business.getLongitude() == null) {
+            return new ShopVicinityInsight(0, null, null, 0, 0, formatShopCategory(business));
         }
 
         Set<java.util.UUID> verifiedUserIds = userRepository.findAll().stream()
@@ -103,14 +103,14 @@ public class MatchingInsightsService {
         List<WorkerProfile> nearbyVerified = new java.util.ArrayList<>();
 
         for (WorkerProfile worker : workers) {
-            if (!isAvailableNearby(worker, shop)) {
+            if (!isAvailableNearby(worker, business)) {
                 continue;
             }
-            Set<com.reliever.common.domain.ShopType> preferred =
+            Set<com.reliever.common.domain.BusinessType> preferred =
                     ShiftMatchCriteria.decodeCategories(worker.getPreferredCategories());
             if (preferred.isEmpty()) {
                 generalAvailable++;
-            } else if (shop.getShopType() != null && preferred.contains(shop.getShopType())) {
+            } else if (business.getBusinessType() != null && preferred.contains(business.getBusinessType())) {
                 categoryMatched++;
             } else {
                 continue;
@@ -128,7 +128,7 @@ public class MatchingInsightsService {
                         ? ShiftMatchingEstimator.estimateLikelyMatchMinutes(poolSize, 0, false)
                         : null;
 
-        Integer averageArrival = ShiftMatchingEstimator.estimateAverageArrivalMinutes(nearbyVerified, shop);
+        Integer averageArrival = ShiftMatchingEstimator.estimateAverageArrivalMinutes(nearbyVerified, business);
 
         return new ShopVicinityInsight(
                 verifiedOnline,
@@ -136,19 +136,19 @@ public class MatchingInsightsService {
                 averageArrival,
                 categoryMatched,
                 generalAvailable,
-                formatShopCategory(shop)
+                formatShopCategory(business)
         );
     }
 
-    private String formatShopCategory(Shop shop) {
-        if (shop.getShopType() == null) {
+    private String formatShopCategory(Business business) {
+        if (business.getBusinessType() == null) {
             return "Worker";
         }
-        String raw = shop.getShopType().name().toLowerCase(Locale.ROOT);
+        String raw = business.getBusinessType().name().toLowerCase(Locale.ROOT);
         return raw.substring(0, 1).toUpperCase(Locale.ROOT) + raw.substring(1);
     }
 
-    private ArrivalInsight computeArrivalInsight(List<Shift> activeShifts, Shop shop, List<WorkerProfile> workers) {
+    private ArrivalInsight computeArrivalInsight(List<Shift> activeShifts, Business business, List<WorkerProfile> workers) {
         Shift shift = activeShifts.stream()
                 .filter(this::hasAssignedWorker)
                 .min(Comparator.comparing(Shift::getShiftDate).thenComparing(Shift::getStartTime))
@@ -170,15 +170,15 @@ public class MatchingInsightsService {
         Double distanceKm = ShiftMatchCriteria.distanceKm(
                 worker.getLatitude(),
                 worker.getLongitude(),
-                shop.getLatitude(),
-                shop.getLongitude()
+                business.getLatitude(),
+                business.getLongitude()
         );
 
         Integer minutes = ShiftMatchingEstimator.estimateArrivalMinutes(distanceKm, shift.getStatus());
         return new ArrivalInsight(minutes, shift.getRoleTitle(), shift.getId());
     }
 
-    private MatchInsight computeMatchInsight(List<Shift> activeShifts, Shop shop, List<WorkerProfile> workers) {
+    private MatchInsight computeMatchInsight(List<Shift> activeShifts, Business business, List<WorkerProfile> workers) {
         Shift shift = activeShifts.stream()
                 .filter(this::isOpenForMatching)
                 .sorted(matchShiftPriority())
@@ -186,7 +186,7 @@ public class MatchingInsightsService {
                 .orElse(null);
 
         if (shift != null) {
-            int nearby = ShiftMatchingEstimator.countMatchingWorkers(workers, shop, shift);
+            int nearby = ShiftMatchingEstimator.countMatchingWorkers(workers, business, shift);
             int interested = shiftInterestRepository
                     .findByShiftIdAndStatusOrderByCreatedAtAsc(shift.getId(), InterestStatus.INTERESTED)
                     .size();
@@ -198,7 +198,7 @@ public class MatchingInsightsService {
             return new MatchInsight(nearby, likelyMatch, shift.getRoleTitle(), shift.getId());
         }
 
-        int nearby = countNearbyWorkersForShop(workers, shop);
+        int nearby = countNearbyWorkersForShop(workers, business);
         Integer likelyMatch = nearby > 0
                 ? ShiftMatchingEstimator.estimateLikelyMatchMinutes(nearby, 0, false)
                 : null;
@@ -240,29 +240,29 @@ public class MatchingInsightsService {
                 || shift.getStatus() == ShiftStatus.CHECKED_IN;
     }
 
-    private int countNearbyWorkersForShop(List<WorkerProfile> workers, Shop shop) {
+    private int countNearbyWorkersForShop(List<WorkerProfile> workers, Business business) {
         int count = 0;
         for (WorkerProfile worker : workers) {
-            if (isNearbyForShop(worker, shop)) {
+            if (isNearbyForShop(worker, business)) {
                 count++;
             }
         }
         return count;
     }
 
-    private boolean isNearbyForShop(WorkerProfile worker, Shop shop) {
-        if (!isAvailableNearby(worker, shop)) {
+    private boolean isNearbyForShop(WorkerProfile worker, Business business) {
+        if (!isAvailableNearby(worker, business)) {
             return false;
         }
-        Set<com.reliever.common.domain.ShopType> preferred =
+        Set<com.reliever.common.domain.BusinessType> preferred =
                 ShiftMatchCriteria.decodeCategories(worker.getPreferredCategories());
-        if (!preferred.isEmpty() && !preferred.contains(shop.getShopType())) {
+        if (!preferred.isEmpty() && !preferred.contains(business.getBusinessType())) {
             return false;
         }
         return true;
     }
 
-    private boolean isAvailableNearby(WorkerProfile worker, Shop shop) {
+    private boolean isAvailableNearby(WorkerProfile worker, Business business) {
         if (worker.getAvailabilityStatus() == null
                 || worker.getAvailabilityStatus() == AvailabilityStatus.UNAVAILABLE) {
             return false;
@@ -270,8 +270,8 @@ public class MatchingInsightsService {
         Double distance = ShiftMatchCriteria.distanceKm(
                 worker.getLatitude(),
                 worker.getLongitude(),
-                shop.getLatitude(),
-                shop.getLongitude()
+                business.getLatitude(),
+                business.getLongitude()
         );
         return distance != null && distance <= worker.getWorkRadiusKm();
     }
@@ -296,7 +296,7 @@ public class MatchingInsightsService {
             Integer averageArrivalMinutes,
             int categoryWorkersAvailable,
             int generalWorkersAvailable,
-            String shopCategoryLabel
+            String businessCategoryLabel
     ) {
     }
 }

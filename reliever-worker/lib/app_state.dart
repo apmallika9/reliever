@@ -165,7 +165,7 @@ class AppState extends ChangeNotifier {
   Future<void> completeOnboarding({
     required String fullName,
     required String skills,
-    required List<ShopType> preferredCategories,
+    required List<BusinessType> preferredCategories,
     required WorkerGender gender,
     required AvailabilityStatus availabilityStatus,
     required int workRadiusKm,
@@ -215,7 +215,7 @@ class AppState extends ChangeNotifier {
   Future<void> updateProfile({
     required String fullName,
     required String skills,
-    required List<ShopType> preferredCategories,
+    required List<BusinessType> preferredCategories,
     required WorkerGender gender,
     required AvailabilityStatus availabilityStatus,
     required int workRadiusKm,
@@ -249,6 +249,37 @@ class AppState extends ChangeNotifier {
       _isLoading = false;
       notifyListeners();
     }
+  }
+
+  Future<void> uploadProfilePhoto({
+    required List<int> bytes,
+    required String fileName,
+    required String contentType,
+  }) async {
+    _profile = await _workerRepository.uploadProfilePhoto(
+      bytes: Uint8List.fromList(bytes),
+      fileName: fileName,
+      contentType: contentType,
+    );
+    notifyListeners();
+  }
+
+  Future<void> deleteProfilePhoto() async {
+    _profile = await _workerRepository.deleteProfilePhoto();
+    notifyListeners();
+  }
+
+  Future<void> uploadAadhaar({
+    required List<int> bytes,
+    required String fileName,
+    required String contentType,
+  }) async {
+    _profile = await _workerRepository.uploadAadhaar(
+      bytes: Uint8List.fromList(bytes),
+      fileName: fileName,
+      contentType: contentType,
+    );
+    notifyListeners();
   }
 
   Future<void> setFilters(JobFilters filters) async {
@@ -295,8 +326,8 @@ class AppState extends ChangeNotifier {
     return updated;
   }
 
-  Future<MyShift> rateShop(String shiftId, int stars) async {
-    final updated = await _workerRepository.rateShop(shiftId, stars);
+  Future<MyShift> rateBusiness(String shiftId, int stars) async {
+    final updated = await _workerRepository.rateBusiness(shiftId, stars);
     _upsertMyShift(updated);
     return updated;
   }

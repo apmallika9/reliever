@@ -12,9 +12,9 @@ import com.reliever.matching.domain.ShiftInterest.InterestStatus;
 import com.reliever.matching.repository.ShiftInterestRepository;
 import com.reliever.matching.support.ShiftMatchCriteria;
 import com.reliever.matching.support.ShiftMatchingEstimator;
-import com.reliever.shop.domain.Shop;
-import com.reliever.shop.repository.ShopRepository;
-import com.reliever.shop.service.ShopService;
+import com.reliever.business.domain.Business;
+import com.reliever.business.repository.BusinessRepository;
+import com.reliever.business.service.BusinessService;
 import com.reliever.shift.domain.Shift;
 import com.reliever.shift.dto.ShiftDtos.AssignWorkerRequest;
 import com.reliever.shift.dto.ShiftDtos.CandidateListResponse;
@@ -46,8 +46,8 @@ public class ShiftService {
 
     private final ShiftRepository shiftRepository;
     private final ShiftInterestRepository shiftInterestRepository;
-    private final ShopRepository shopRepository;
-    private final ShopService shopService;
+    private final BusinessRepository businessRepository;
+    private final BusinessService businessService;
     private final UserRepository userRepository;
     private final WorkerProfileRepository workerProfileRepository;
     private final ApplicationEventPublisher eventPublisher;
@@ -55,16 +55,16 @@ public class ShiftService {
     public ShiftService(
             ShiftRepository shiftRepository,
             ShiftInterestRepository shiftInterestRepository,
-            ShopRepository shopRepository,
-            ShopService shopService,
+            BusinessRepository businessRepository,
+            BusinessService businessService,
             UserRepository userRepository,
             WorkerProfileRepository workerProfileRepository,
             ApplicationEventPublisher eventPublisher
     ) {
         this.shiftRepository = shiftRepository;
         this.shiftInterestRepository = shiftInterestRepository;
-        this.shopRepository = shopRepository;
-        this.shopService = shopService;
+        this.businessRepository = businessRepository;
+        this.businessService = businessService;
         this.userRepository = userRepository;
         this.workerProfileRepository = workerProfileRepository;
         this.eventPublisher = eventPublisher;
@@ -73,8 +73,8 @@ public class ShiftService {
     @Transactional
     public ShiftResponse createShift(CreateShiftRequest request) {
         AuthenticatedUser owner = SecurityUtils.requireUser();
-        Shop shop = shopRepository.findFirstByOwnerId(owner.userId())
-                .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "SHOP_REQUIRED", "Complete onboarding first"));
+        Business business = businessRepository.findFirstByOwnerId(owner.userId())
+                .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "BUSINESS_REQUIRED", "Complete onboarding first"));
 
         if (!request.endTime().isAfter(request.startTime())) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_TIME_RANGE", "End time must be after start time");
@@ -82,7 +82,7 @@ public class ShiftService {
         validateStartInFuture(request.shiftDate(), request.startTime(), null);
 
         Shift shift = shiftRepository.save(new Shift(
-                shop.getId(),
+                business.getId(),
                 request.roleTitle(),
                 request.shiftDate(),
                 request.startTime(),
@@ -94,18 +94,18 @@ public class ShiftService {
         ));
 
         eventPublisher.publishEvent(new ShiftPostedEvent(shift.getId()));
-        return toResponse(shift, shop);
+        return toResponse(shift, business);
     }
 
     @Transactional
     public List<ShiftResponse> listMyShifts() {
         AuthenticatedUser owner = SecurityUtils.requireUser();
-        Shop shop = shopRepository.findFirstByOwnerId(owner.userId())
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SHOP_NOT_FOUND", "Shop not found"));
+        Business business = businessRepository.findFirstByOwnerId(owner.userId())
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "BUSINESS_NOT_FOUND", "Business not found"));
 
         List<WorkerProfile> workers = workerProfileRepository.findAll();
-        return shiftRepository.findByShopIdOrderByCreatedAtDesc(shop.getId()).stream()
-                .map(shift -> toResponse(shift, shop, workers))
+        return shiftRepository.findByBusinessIdOrderByCreatedAtDesc(business.getId()).stream()
+                .map(shift -> toResponse(shift, business, workers))
                 .toList();
     }
 
@@ -113,8 +113,8 @@ public class ShiftService {
     public ShiftResponse getShift(UUID shiftId) {
         AuthenticatedUser owner = SecurityUtils.requireUser();
         Shift shift = getOwnedShift(shiftId, owner.userId());
-        Shop shop = shopService.requireOwnedShop(shift.getShopId(), owner.userId());
-        return toResponse(shift, shop);
+        Business business = businessService.requireOwnedBusiness(shift.getBusinessId(), owner.userId());
+        return toResponse(shift, business);
     }
 
     @Transactional(readOnly = true)
@@ -129,7 +129,7 @@ public class ShiftService {
         List<ShiftInterest> interests = shiftInterestRepository
                 .findByShiftIdAndStatusOrderByCreatedAtAsc(shiftId, InterestStatus.INTERESTED);
 
-        Shop shop = shopService.requireOwnedShop(shift.getShopId(), owner.userId());
+        Business business = businessService.requireOwnedBusiness(shift.getBusinessId(), owner.userId());
 
         Map<UUID, User> workers = userRepository.findAllById(
                 interests.stream().map(ShiftInterest::getWorkerId).toList()
@@ -148,8 +148,8 @@ public class ShiftService {
                             : ShiftMatchCriteria.distanceKm(
                                     profile.getLatitude(),
                                     profile.getLongitude(),
-                                    shop.getLatitude(),
-                                    shop.getLongitude()
+                                    business.getLatitude(),
+                                    business.getLongitude()
                             );
                     double rating = profile != null ? profile.getRatingAvg().doubleValue() : 0.0;
                     int completed = profile != null ? profile.getCompletedShifts() : 0;
@@ -174,7 +174,7 @@ public class ShiftService {
     public ShiftResponse assignWorker(UUID shiftId, AssignWorkerRequest request) {
         AuthenticatedUser owner = SecurityUtils.requireUser();
         Shift shift = getOwnedShift(shiftId, owner.userId());
-        Shop shop = shopService.requireOwnedShop(shift.getShopId(), owner.userId());
+        Business business = businessService.requireOwnedBusiness(shift.getBusinessId(), owner.userId());
 
         if (shift.getStatus() != ShiftStatus.MATCHING && shift.getStatus() != ShiftStatus.POSTED) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "SHIFT_NOT_ASSIGNABLE", "Shift cannot be assigned");
@@ -193,28 +193,28 @@ public class ShiftService {
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "WORKER_NOT_FOUND", "Worker not found"));
 
         shift.assignWorker(worker.getId());
-        return toResponse(shift, shop);
+        return toResponse(shift, business);
     }
 
     @Transactional
     public ShiftResponse rateWorker(UUID shiftId, RateWorkerRequest request) {
         AuthenticatedUser owner = SecurityUtils.requireUser();
         Shift shift = getOwnedShift(shiftId, owner.userId());
-        Shop shop = shopService.requireOwnedShop(shift.getShopId(), owner.userId());
+        Business business = businessService.requireOwnedBusiness(shift.getBusinessId(), owner.userId());
 
         shift.rateWorker(request.stars());
         if (shift.getAssignedWorkerId() != null) {
             workerProfileRepository.findById(shift.getAssignedWorkerId())
                     .ifPresent(profile -> profile.applyEmployerRating(request.stars()));
         }
-        return toResponse(shift, shop);
+        return toResponse(shift, business);
     }
 
     @Transactional
     public ShiftResponse updateShift(UUID shiftId, UpdateShiftRequest request) {
         AuthenticatedUser owner = SecurityUtils.requireUser();
         Shift shift = getOwnedShift(shiftId, owner.userId());
-        Shop shop = shopService.requireOwnedShop(shift.getShopId(), owner.userId());
+        Business business = businessService.requireOwnedBusiness(shift.getBusinessId(), owner.userId());
 
         if (shift.getStatus() != ShiftStatus.MATCHING && shift.getStatus() != ShiftStatus.POSTED) {
             throw new ApiException(
@@ -244,7 +244,7 @@ public class ShiftService {
                 request.urgent()
         );
 
-        return toResponse(shift, shop);
+        return toResponse(shift, business);
     }
 
     @Transactional
@@ -284,15 +284,15 @@ public class ShiftService {
     private Shift getOwnedShift(UUID shiftId, UUID ownerId) {
         Shift shift = shiftRepository.findById(shiftId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SHIFT_NOT_FOUND", "Shift not found"));
-        shopService.requireOwnedShop(shift.getShopId(), ownerId);
+        businessService.requireOwnedBusiness(shift.getBusinessId(), ownerId);
         return shift;
     }
 
-    private ShiftResponse toResponse(Shift shift, Shop shop) {
-        return toResponse(shift, shop, workerProfileRepository.findAll());
+    private ShiftResponse toResponse(Shift shift, Business business) {
+        return toResponse(shift, business, workerProfileRepository.findAll());
     }
 
-    private ShiftResponse toResponse(Shift shift, Shop shop, List<WorkerProfile> workers) {
+    private ShiftResponse toResponse(Shift shift, Business business, List<WorkerProfile> workers) {
         shift.ensureAttendanceOtps();
 
         int interestedCount = shiftInterestRepository
@@ -316,7 +316,7 @@ public class ShiftService {
         Integer estimatedArrivalMinutes = null;
 
         if (shift.getStatus() == ShiftStatus.POSTED || shift.getStatus() == ShiftStatus.MATCHING) {
-            nearbyWorkerCount = ShiftMatchingEstimator.countMatchingWorkers(workers, shop, shift);
+            nearbyWorkerCount = ShiftMatchingEstimator.countMatchingWorkers(workers, business, shift);
             expectedMatchMinutes = ShiftMatchingEstimator.estimateLikelyMatchMinutes(
                     nearbyWorkerCount,
                     interestedCount,
@@ -329,8 +329,8 @@ public class ShiftService {
                 Double distanceKm = ShiftMatchCriteria.distanceKm(
                         assignedWorker.getLatitude(),
                         assignedWorker.getLongitude(),
-                        shop.getLatitude(),
-                        shop.getLongitude()
+                        business.getLatitude(),
+                        business.getLongitude()
                 );
                 estimatedArrivalMinutes = ShiftMatchingEstimator.estimateArrivalMinutes(
                         distanceKm,
@@ -354,8 +354,8 @@ public class ShiftService {
 
         return new ShiftResponse(
                 shift.getId(),
-                shop.getId(),
-                shop.getName(),
+                business.getId(),
+                business.getName(),
                 shift.getRoleTitle(),
                 shift.getShiftDate(),
                 shift.getStartTime(),
@@ -376,7 +376,7 @@ public class ShiftService {
                 paymentStatus,
                 shift.isLateArrival(),
                 shift.getWorkerRatingStars(),
-                shift.getShopRatingStars()
+                shift.getBusinessRatingStars()
         );
     }
 }

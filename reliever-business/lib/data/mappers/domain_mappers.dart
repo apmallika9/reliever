@@ -3,10 +3,10 @@ import '../../core/validation/phone_validation.dart';
 
 String normalizePhone(String phone) => PhoneValidation.normalize(phone);
 
-ShopType parseShopType(String value) {
-  return ShopType.values.firstWhere(
+BusinessType parseBusinessType(String value) {
+  return BusinessType.values.firstWhere(
     (type) => type.name.toUpperCase() == value.toUpperCase(),
-    orElse: () => ShopType.grocery,
+    orElse: () => BusinessType.grocery,
   );
 }
 
@@ -45,10 +45,10 @@ DateTime parseTimeOnDate(String date, String time) {
   );
 }
 
-Shop shopFromJson(Map<String, dynamic> json) {
-  return Shop(
+Business businessFromJson(Map<String, dynamic> json) {
+  return Business(
     name: json['name'] as String,
-    type: parseShopType(json['shopType'] as String),
+    type: parseBusinessType(json['businessType'] as String),
     address: json['addressLine'] as String,
     locality: json['locality'] as String,
     latitude: (json['latitude'] as num?)?.toDouble(),
@@ -56,7 +56,7 @@ Shop shopFromJson(Map<String, dynamic> json) {
   );
 }
 
-BusinessProfile businessProfileFromShopJson(
+BusinessProfile businessProfileFromJson(
   Map<String, dynamic> shopJson, {
   String? ownerName,
   String? phone,
@@ -66,7 +66,7 @@ BusinessProfile businessProfileFromShopJson(
         shopJson['ownerName'] as String? ??
         'Owner',
     phone: phone ?? shopJson['ownerPhone'] as String? ?? '',
-    shop: shopFromJson(shopJson),
+    business: businessFromJson(shopJson),
   );
 }
 
@@ -75,9 +75,9 @@ Shift shiftFromJson(Map<String, dynamic> json) {
   return Shift(
     id: json['id'] as String,
     role: json['roleTitle'] as String,
-    shop: Shop(
-      name: json['shopName'] as String,
-      type: ShopType.grocery,
+    business: Business(
+      name: json['businessName'] as String,
+      type: BusinessType.grocery,
       address: '',
       locality: '',
     ),
@@ -99,7 +99,7 @@ Shift shiftFromJson(Map<String, dynamic> json) {
     paymentStatus: json['paymentStatus'] as String? ?? 'PENDING',
     lateArrival: json['lateArrival'] as bool? ?? false,
     workerRatingStars: json['workerRatingStars'] as int?,
-    shopRatingStars: json['shopRatingStars'] as int?,
+    businessRatingStars: json['businessRatingStars'] as int?,
   );
 }
 
@@ -117,7 +117,7 @@ MatchingInsights matchingInsightsFromJson(Map<String, dynamic> json) {
     averageArrivalMinutes: json['averageArrivalMinutes'] as int?,
     categoryWorkersAvailable: json['categoryWorkersAvailable'] as int? ?? 0,
     generalWorkersAvailable: json['generalWorkersAvailable'] as int? ?? 0,
-    shopCategoryLabel: json['shopCategoryLabel'] as String? ?? 'Worker',
+    businessCategoryLabel: json['businessCategoryLabel'] as String? ?? 'Worker',
   );
 }
 
@@ -167,7 +167,7 @@ int _estimateReliability(double rating, int completed) {
       .clamp(0, 100);
 }
 
-String shopTypeToApi(ShopType type) => type.name.toUpperCase();
+String businessTypeToApi(BusinessType type) => type.name.toUpperCase();
 
 String genderPreferenceToApi(GenderPreference gender) =>
     gender.name.toUpperCase();

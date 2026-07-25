@@ -1,4 +1,4 @@
-enum ShopType {
+enum BusinessType {
   grocery('Grocery Store'),
   pharmacy('Pharmacy'),
   bakery('Bakery'),
@@ -7,7 +7,7 @@ enum ShopType {
   retail('Retail'),
   warehouse('Warehouse');
 
-  const ShopType(this.label);
+  const BusinessType(this.label);
   final String label;
 }
 
@@ -80,13 +80,16 @@ class WorkerProfile {
     this.latitude,
     this.longitude,
     this.locationLabel,
+    this.profilePhotoUrl,
+    this.hasAadhaar = false,
+    this.aadhaarVerificationStatus = AadhaarVerificationStatus.notSubmitted,
   });
 
   final String userId;
   final String fullName;
   final String phone;
   final String skills;
-  final List<ShopType> preferredCategories;
+  final List<BusinessType> preferredCategories;
   final WorkerGender gender;
   final AvailabilityStatus availabilityStatus;
   final double ratingAvg;
@@ -98,14 +101,30 @@ class WorkerProfile {
   final double? latitude;
   final double? longitude;
   final String? locationLabel;
+  final String? profilePhotoUrl;
+  final bool hasAadhaar;
+  final AadhaarVerificationStatus aadhaarVerificationStatus;
+
+  bool get isAadhaarVerified =>
+      aadhaarVerificationStatus == AadhaarVerificationStatus.verified;
+}
+
+enum AadhaarVerificationStatus {
+  notSubmitted('Not submitted'),
+  submitted('Under review'),
+  verified('Verified'),
+  rejected('Rejected');
+
+  const AadhaarVerificationStatus(this.label);
+  final String label;
 }
 
 class JobCard {
   const JobCard({
     required this.id,
     required this.roleTitle,
-    required this.shopName,
-    required this.shopType,
+    required this.businessName,
+    required this.businessType,
     required this.locality,
     required this.shiftDate,
     required this.startTime,
@@ -121,8 +140,8 @@ class JobCard {
 
   final String id;
   final String roleTitle;
-  final String shopName;
-  final ShopType shopType;
+  final String businessName;
+  final BusinessType businessType;
   final String locality;
   final DateTime shiftDate;
   final DateTime startTime;
@@ -142,8 +161,8 @@ class JobDetail extends JobCard {
   const JobDetail({
     required super.id,
     required super.roleTitle,
-    required super.shopName,
-    required super.shopType,
+    required super.businessName,
+    required super.businessType,
     required super.locality,
     required super.shiftDate,
     required super.startTime,
@@ -156,21 +175,21 @@ class JobDetail extends JobCard {
     required super.interested,
     super.distanceKm,
     required this.addressLine,
-    this.shopLatitude,
-    this.shopLongitude,
+    this.businessLatitude,
+    this.businessLongitude,
   });
 
   final String addressLine;
-  final double? shopLatitude;
-  final double? shopLongitude;
+  final double? businessLatitude;
+  final double? businessLongitude;
 }
 
 class MyShift {
   const MyShift({
     required this.id,
     required this.roleTitle,
-    required this.shopName,
-    required this.shopType,
+    required this.businessName,
+    required this.businessType,
     required this.locality,
     required this.shiftDate,
     required this.startTime,
@@ -181,14 +200,14 @@ class MyShift {
     required this.workerRelation,
     this.paymentStatus = 'PENDING',
     this.lateArrival = false,
-    this.shopRatingStars,
+    this.businessRatingStars,
     this.workerRatingStars,
   });
 
   final String id;
   final String roleTitle;
-  final String shopName;
-  final ShopType shopType;
+  final String businessName;
+  final BusinessType businessType;
   final String locality;
   final DateTime shiftDate;
   final DateTime startTime;
@@ -199,7 +218,7 @@ class MyShift {
   final String workerRelation;
   final String paymentStatus;
   final bool lateArrival;
-  final int? shopRatingStars;
+  final int? businessRatingStars;
   final int? workerRatingStars;
 
   bool get isActiveAssignment =>
@@ -207,7 +226,7 @@ class MyShift {
       (status == ShiftStatus.assigned ||
           status == ShiftStatus.enRoute ||
           status == ShiftStatus.checkedIn ||
-          (status == ShiftStatus.completed && shopRatingStars == null));
+          (status == ShiftStatus.completed && businessRatingStars == null));
 }
 
 class JobFilters {
@@ -218,13 +237,13 @@ class JobFilters {
     this.urgentOnly = false,
   });
 
-  final ShopType? category;
+  final BusinessType? category;
   final int? maxDistanceKm;
   final int? minPay;
   final bool urgentOnly;
 
   JobFilters copyWith({
-    ShopType? category,
+    BusinessType? category,
     int? maxDistanceKm,
     int? minPay,
     bool? urgentOnly,

@@ -20,7 +20,12 @@ public class DevUiOtpDeliveryService implements OtpDeliveryService {
 
     @Override
     public OtpDeliveryResult deliver(String phone, String otp) {
-        log.info("DEV_UI OTP for {}: {}", maskPhone(phone), otp);
+        // Never log the raw OTP — even in DEV_UI (codes are returned via API when expose-in-response=true).
+        log.info(
+                "DEV_UI OTP generated for {} (exposeInResponse={})",
+                maskPhone(phone),
+                properties.security().otp().exposeInResponse()
+        );
         if (properties.security().otp().exposeInResponse()) {
             return new OtpDeliveryResult(
                     "OTP generated for testing. Enter the code shown below.",

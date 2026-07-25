@@ -12,7 +12,7 @@ Reliever needs a backend that supports both mobile apps with security, maintaina
 Scaffold `reliever-backend` with:
 
 - Java 21, Spring Boot 3.4, Maven
-- Domain modules: `auth`, `shop`, `shift`, `matching`
+- Domain modules: `auth`, `business`, `shift`, `matching`
 - PostgreSQL + Flyway migrations; Redis for OTP
 - JWT authentication, role-based API paths (`/business`, `/worker`)
 - Global exception handling, input validation, OpenAPI, Actuator

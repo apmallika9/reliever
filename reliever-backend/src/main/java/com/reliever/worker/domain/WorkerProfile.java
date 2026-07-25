@@ -9,6 +9,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalTime;
 import java.util.UUID;
 
@@ -57,6 +58,28 @@ public class WorkerProfile extends AuditableEntity {
     @Column(name = "work_radius_km", nullable = false)
     private int workRadiusKm;
 
+    @Column(name = "profile_photo_key", length = 512)
+    private String profilePhotoKey;
+
+    @Column(name = "profile_photo_content_type", length = 100)
+    private String profilePhotoContentType;
+
+    @Column(name = "profile_photo_uploaded_at")
+    private Instant profilePhotoUploadedAt;
+
+    @Column(name = "aadhaar_object_key", length = 512)
+    private String aadhaarObjectKey;
+
+    @Column(name = "aadhaar_content_type", length = 100)
+    private String aadhaarContentType;
+
+    @Column(name = "aadhaar_uploaded_at")
+    private Instant aadhaarUploadedAt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "aadhaar_verification_status", nullable = false, length = 20)
+    private AadhaarVerificationStatus aadhaarVerificationStatus;
+
     protected WorkerProfile() {
     }
 
@@ -69,6 +92,7 @@ public class WorkerProfile extends AuditableEntity {
         this.gender = WorkerGender.UNSPECIFIED;
         this.vehicle = WorkerVehicle.BIKE;
         this.availableUntil = LocalTime.of(20, 0);
+        this.aadhaarVerificationStatus = AadhaarVerificationStatus.NOT_SUBMITTED;
     }
 
     public UUID getUserId() {
@@ -121,6 +145,55 @@ public class WorkerProfile extends AuditableEntity {
 
     public int getWorkRadiusKm() {
         return workRadiusKm;
+    }
+
+    public String getProfilePhotoKey() {
+        return profilePhotoKey;
+    }
+
+    public String getProfilePhotoContentType() {
+        return profilePhotoContentType;
+    }
+
+    public Instant getProfilePhotoUploadedAt() {
+        return profilePhotoUploadedAt;
+    }
+
+    public String getAadhaarObjectKey() {
+        return aadhaarObjectKey;
+    }
+
+    public String getAadhaarContentType() {
+        return aadhaarContentType;
+    }
+
+    public Instant getAadhaarUploadedAt() {
+        return aadhaarUploadedAt;
+    }
+
+    public AadhaarVerificationStatus getAadhaarVerificationStatus() {
+        return aadhaarVerificationStatus == null
+                ? AadhaarVerificationStatus.NOT_SUBMITTED
+                : aadhaarVerificationStatus;
+    }
+
+    public void setProfilePhoto(String objectKey, String contentType) {
+        this.profilePhotoKey = objectKey;
+        this.profilePhotoContentType = contentType;
+        this.profilePhotoUploadedAt = Instant.now();
+    }
+
+    public void clearProfilePhoto() {
+        this.profilePhotoKey = null;
+        this.profilePhotoContentType = null;
+        this.profilePhotoUploadedAt = null;
+    }
+
+    public void setAadhaarDocument(String objectKey, String contentType) {
+        this.aadhaarObjectKey = objectKey;
+        this.aadhaarContentType = contentType;
+        this.aadhaarUploadedAt = Instant.now();
+        this.aadhaarVerificationStatus = AadhaarVerificationStatus.SUBMITTED;
     }
 
     public void recordCompletedShift() {

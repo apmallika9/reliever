@@ -1,8 +1,8 @@
 package com.reliever.matching.support;
 
 import com.reliever.common.domain.GenderPreference;
-import com.reliever.common.domain.ShopType;
-import com.reliever.shop.domain.Shop;
+import com.reliever.common.domain.BusinessType;
+import com.reliever.business.domain.Business;
 import com.reliever.shift.domain.Shift;
 import com.reliever.worker.domain.AvailabilityStatus;
 import com.reliever.worker.domain.WorkerGender;
@@ -20,15 +20,15 @@ public final class ShiftMatchCriteria {
     private ShiftMatchCriteria() {
     }
 
-    public static boolean matchesForNotify(WorkerProfile profile, Shop shop, Shift shift) {
-        if (profile == null || shop == null || shift == null) {
+    public static boolean matchesForNotify(WorkerProfile profile, Business business, Shift shift) {
+        if (profile == null || business == null || shift == null) {
             return false;
         }
         if (!availabilityAllows(profile.getAvailabilityStatus(), shift.isUrgent())) {
             return false;
         }
-        Set<ShopType> preferred = decodeCategories(profile.getPreferredCategories());
-        if (!preferred.isEmpty() && !preferred.contains(shop.getShopType())) {
+        Set<BusinessType> preferred = decodeCategories(profile.getPreferredCategories());
+        if (!preferred.isEmpty() && !preferred.contains(business.getBusinessType())) {
             return false;
         }
         if (!genderAllows(shift.getGenderPreference(), profile.getGender())) {
@@ -40,8 +40,8 @@ public final class ShiftMatchCriteria {
         Double distance = distanceKm(
                 profile.getLatitude(),
                 profile.getLongitude(),
-                shop.getLatitude(),
-                shop.getLongitude()
+                business.getLatitude(),
+                business.getLongitude()
         );
         // Notify only when both sides have coordinates and worker is in radius.
         if (distance == null || distance > profile.getWorkRadiusKm()) {
@@ -98,18 +98,18 @@ public final class ShiftMatchCriteria {
         return false;
     }
 
-    public static Set<ShopType> decodeCategories(String raw) {
+    public static Set<BusinessType> decodeCategories(String raw) {
         if (raw == null || raw.isBlank()) {
             return Set.of();
         }
-        Set<ShopType> result = new HashSet<>();
+        Set<BusinessType> result = new HashSet<>();
         for (String part : raw.split(",")) {
             String value = part.trim().toUpperCase(Locale.ROOT);
             if (value.isEmpty()) {
                 continue;
             }
             try {
-                result.add(ShopType.valueOf(value));
+                result.add(BusinessType.valueOf(value));
             } catch (IllegalArgumentException ignored) {
                 // skip unknown
             }

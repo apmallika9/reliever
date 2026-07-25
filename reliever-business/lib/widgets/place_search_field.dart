@@ -8,7 +8,7 @@ import '../../data/repositories/places_repository.dart';
 
 typedef PlaceSelected = void Function(PlaceDetails place);
 
-/// Shop address field with Google Places autocomplete (via backend proxy).
+/// Business address field with Google Places autocomplete (via backend proxy).
 class PlaceSearchField extends StatefulWidget {
   const PlaceSearchField({
     super.key,
@@ -16,7 +16,7 @@ class PlaceSearchField extends StatefulWidget {
     required this.onPlaceSelected,
     this.controller,
     this.onManualEdit,
-    this.labelText = 'Shop address *',
+    this.labelText = 'Business address *',
     this.helperText,
     this.enabled = true,
     this.maxLines = 2,

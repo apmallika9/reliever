@@ -8,7 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../data/repositories/shop_repository.dart';
+import '../../data/repositories/business_repository.dart';
 import '../network/api_exception.dart';
 import '../router/app_router.dart';
 
@@ -27,11 +27,11 @@ enum PushStatus {
 /// Handles FCM on Android. No-ops on web / when Firebase is not configured.
 class PushNotificationService extends ChangeNotifier {
   PushNotificationService(
-    this._shopRepository, {
+    this._businessRepository, {
     ShiftActivityCallback? onShiftActivity,
   }) : _onShiftActivity = onShiftActivity;
 
-  final ShopRepository _shopRepository;
+  final BusinessRepository _businessRepository;
   final ShiftActivityCallback? _onShiftActivity;
   StreamSubscription<String>? _tokenRefreshSub;
   StreamSubscription<RemoteMessage>? _foregroundSub;
@@ -181,7 +181,7 @@ class PushNotificationService extends ChangeNotifier {
       final token = prefs.getString(_tokenPrefsKey);
       if (token != null && token.isNotEmpty) {
         try {
-          await _shopRepository.unregisterDeviceToken(token);
+          await _businessRepository.unregisterDeviceToken(token);
         } on ApiException catch (_) {
           // Best-effort on logout.
         }
@@ -197,7 +197,7 @@ class PushNotificationService extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_tokenPrefsKey, token);
     try {
-      await _shopRepository.registerDeviceToken(token, platform: 'ANDROID');
+      await _businessRepository.registerDeviceToken(token, platform: 'ANDROID');
     } on ApiException catch (error) {
       debugPrint('FCM register failed: ${error.displayMessage}');
     }

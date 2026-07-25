@@ -169,19 +169,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                         _InfoRow(
                           icon: Icons.store_outlined,
-                          label: 'Shop',
-                          value: profile?.shop.name ?? '—',
+                          label: 'Business',
+                          value: profile?.business.name ?? '—',
                         ),
                         _InfoRow(
                           icon: Icons.category_outlined,
                           label: 'Type',
-                          value: profile?.shop.type.label ?? '—',
+                          value: profile?.business.type.label ?? '—',
                         ),
                         _InfoRow(
                           icon: Icons.location_on_outlined,
                           label: 'Address',
                           value: profile != null
-                              ? '${profile.shop.address}, ${profile.shop.locality}'
+                              ? '${profile.business.address}, ${profile.business.locality}'
                               : '—',
                         ),
                       ],
@@ -418,7 +418,7 @@ class _ProfileHeader extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                profile?.shop.name ?? 'Your shop',
+                profile?.business.name ?? 'Your business',
                 style: const TextStyle(color: AppColors.textSecondary),
               ),
             ],

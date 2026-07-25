@@ -43,7 +43,7 @@ GoRouter createRouter() {
         final onShopSetup = location == AppRoutes.signup ||
             location == AppRoutes.onboarding;
         if (!onShopSetup) {
-          return '${AppRoutes.signup}?step=shop';
+          return '${AppRoutes.signup}?step=business';
         }
         return null;
       }
@@ -71,13 +71,13 @@ GoRouter createRouter() {
         path: AppRoutes.signup,
         builder: (context, state) {
           final stepParam = state.uri.queryParameters['step'];
-          final initialStep = stepParam == 'shop' ? 2 : 0;
+          final initialStep = stepParam == 'business' ? 2 : 0;
           return SignupScreen(initialStep: initialStep);
         },
       ),
       GoRoute(
         path: AppRoutes.onboarding,
-        redirect: (context, state) => '${AppRoutes.signup}?step=shop',
+        redirect: (context, state) => '${AppRoutes.signup}?step=business',
       ),
       GoRoute(
         path: AppRoutes.home,

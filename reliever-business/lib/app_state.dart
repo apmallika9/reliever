@@ -5,7 +5,7 @@ import 'core/network/api_exception.dart';
 import 'core/push/push_notification_service.dart';
 import 'data/repositories/auth_repository.dart';
 import 'data/repositories/places_repository.dart';
-import 'data/repositories/shop_repository.dart';
+import 'data/repositories/business_repository.dart';
 import 'data/repositories/shift_repository.dart';
 import 'models/models.dart';
 
@@ -14,11 +14,11 @@ export 'data/repositories/auth_repository.dart' show AuthIntent, OtpRequestResul
 class AppState extends ChangeNotifier {
   AppState({ApiClient? apiClient}) : _apiClient = apiClient ?? ApiClient() {
     _authRepository = AuthRepository(_apiClient);
-    _shopRepository = ShopRepository(_apiClient);
+    _businessRepository = BusinessRepository(_apiClient);
     _shiftRepository = ShiftRepository(_apiClient);
     _placesRepository = PlacesRepository(_apiClient);
     _push = PushNotificationService(
-      _shopRepository,
+      _businessRepository,
       onShiftActivity: (_) async {
         await refreshShifts();
         await refreshMatchingInsights();
@@ -28,7 +28,7 @@ class AppState extends ChangeNotifier {
 
   final ApiClient _apiClient;
   late final AuthRepository _authRepository;
-  late final ShopRepository _shopRepository;
+  late final BusinessRepository _businessRepository;
   late final ShiftRepository _shiftRepository;
   late final PlacesRepository _placesRepository;
   late final PushNotificationService _push;
@@ -165,8 +165,8 @@ class AppState extends ChangeNotifier {
 
   Future<void> completeOnboarding({
     required String ownerName,
-    required String shopName,
-    required ShopType shopType,
+    required String businessName,
+    required BusinessType businessType,
     required String addressLine,
     required String locality,
     double? latitude,
@@ -174,10 +174,10 @@ class AppState extends ChangeNotifier {
   }) async {
     _setLoading(true);
     try {
-      final profile = await _shopRepository.completeOnboarding(
+      final profile = await _businessRepository.completeOnboarding(
         ownerName: ownerName,
-        shopName: shopName,
-        shopType: shopType,
+        businessName: businessName,
+        businessType: businessType,
         addressLine: addressLine,
         locality: locality,
         latitude: latitude,
@@ -186,7 +186,7 @@ class AppState extends ChangeNotifier {
       _profile = BusinessProfile(
         ownerName: ownerName,
         phone: _phone ?? '',
-        shop: profile.shop,
+        business: profile.business,
       );
       _pendingOwnerName = null;
       _onboardingComplete = true;
@@ -201,7 +201,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> loadProfile() async {
     try {
-      _profile = await _shopRepository.getMyShop();
+      _profile = await _businessRepository.getMyBusiness();
       if (_profile!.phone.isNotEmpty) {
         _phone = _profile!.phone;
       }
@@ -213,8 +213,8 @@ class AppState extends ChangeNotifier {
 
   Future<void> updateProfile({
     required String ownerName,
-    required String shopName,
-    required ShopType shopType,
+    required String businessName,
+    required BusinessType businessType,
     required String addressLine,
     required String locality,
     double? latitude,
@@ -223,10 +223,10 @@ class AppState extends ChangeNotifier {
     _isLoading = true;
     notifyListeners();
     try {
-      _profile = await _shopRepository.updateShop(
+      _profile = await _businessRepository.updateMyBusiness(
         ownerName: ownerName,
-        shopName: shopName,
-        shopType: shopType,
+        businessName: businessName,
+        businessType: businessType,
         addressLine: addressLine,
         locality: locality,
         latitude: latitude,

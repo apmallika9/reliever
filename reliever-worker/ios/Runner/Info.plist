@@ -66,5 +66,11 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Reliever needs camera access to take your profile and Aadhaar photos.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Reliever needs photo library access to upload your profile and Aadhaar photos.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Reliever may save cropped photos to your library.</string>
 </dict>
 </plist>

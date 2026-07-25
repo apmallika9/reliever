@@ -95,7 +95,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       profile: profile,
       shifts: appState.myShifts,
     );
-    final badges = badgesForProfile(profile, verified: true);
+    final badges = badgesForProfile(profile);
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -619,24 +619,30 @@ class _ProfileHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final name = profile?.fullName.isNotEmpty == true
-        ? profile!.fullName
+    final current = profile;
+    final name = current?.fullName.isNotEmpty == true
+        ? current!.fullName
         : 'Worker';
     final initial = name.isNotEmpty ? name[0].toUpperCase() : 'W';
+    final photoUrl = current?.profilePhotoUrl;
+    final hasPhoto = photoUrl != null && photoUrl.isNotEmpty;
 
     return Row(
       children: [
         CircleAvatar(
           radius: 32,
           backgroundColor: AppColors.primary.withValues(alpha: 0.12),
-          child: Text(
-            initial,
-            style: const TextStyle(
-              fontSize: 28,
-              fontWeight: FontWeight.w700,
-              color: AppColors.primary,
-            ),
-          ),
+          backgroundImage: hasPhoto ? NetworkImage(photoUrl) : null,
+          child: hasPhoto
+              ? null
+              : Text(
+                  initial,
+                  style: const TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.primary,
+                  ),
+                ),
         ),
         const SizedBox(width: 16),
         Expanded(
@@ -652,9 +658,21 @@ class _ProfileHeader extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                profile?.availabilityStatus.label ?? 'Your profile',
+                current?.availabilityStatus.label ?? 'Your profile',
                 style: const TextStyle(color: AppColors.textSecondary),
               ),
+              if (current != null) ...[
+                const SizedBox(height: 4),
+                Text(
+                  current.hasAadhaar
+                      ? 'Aadhaar: ${current.aadhaarVerificationStatus.label}'
+                      : 'Aadhaar not uploaded',
+                  style: const TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
             ],
           ),
         ),

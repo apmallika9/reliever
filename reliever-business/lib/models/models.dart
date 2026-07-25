@@ -1,4 +1,4 @@
-enum ShopType {
+enum BusinessType {
   grocery('Grocery Store'),
   pharmacy('Pharmacy'),
   bakery('Bakery'),
@@ -7,7 +7,7 @@ enum ShopType {
   retail('Retail'),
   warehouse('Warehouse');
 
-  const ShopType(this.label);
+  const BusinessType(this.label);
   final String label;
 }
 
@@ -68,8 +68,8 @@ enum ShiftStatus {
       };
 }
 
-class Shop {
-  const Shop({
+class Business {
+  const Business({
     required this.name,
     required this.type,
     required this.address,
@@ -79,7 +79,7 @@ class Shop {
   });
 
   final String name;
-  final ShopType type;
+  final BusinessType type;
   final String address;
   final String locality;
   final double? latitude;
@@ -114,7 +114,7 @@ class Shift {
   const Shift({
     required this.id,
     required this.role,
-    required this.shop,
+    required this.business,
     required this.date,
     required this.startTime,
     required this.endTime,
@@ -134,12 +134,12 @@ class Shift {
     this.paymentStatus = 'PENDING',
     this.lateArrival = false,
     this.workerRatingStars,
-    this.shopRatingStars,
+    this.businessRatingStars,
   });
 
   final String id;
   final String role;
-  final Shop shop;
+  final Business business;
   final DateTime date;
   final DateTime startTime;
   final DateTime endTime;
@@ -159,7 +159,7 @@ class Shift {
   final String paymentStatus;
   final bool lateArrival;
   final int? workerRatingStars;
-  final int? shopRatingStars;
+  final int? businessRatingStars;
 
   Duration get duration => endTime.difference(startTime);
 
@@ -181,12 +181,12 @@ class Shift {
     String? paymentStatus,
     bool? lateArrival,
     int? workerRatingStars,
-    int? shopRatingStars,
+    int? businessRatingStars,
   }) {
     return Shift(
       id: id,
       role: role,
-      shop: shop,
+      business: business,
       date: date,
       startTime: startTime,
       endTime: endTime,
@@ -207,7 +207,7 @@ class Shift {
       paymentStatus: paymentStatus ?? this.paymentStatus,
       lateArrival: lateArrival ?? this.lateArrival,
       workerRatingStars: workerRatingStars ?? this.workerRatingStars,
-      shopRatingStars: shopRatingStars ?? this.shopRatingStars,
+      businessRatingStars: businessRatingStars ?? this.businessRatingStars,
     );
   }
 }
@@ -216,12 +216,12 @@ class BusinessProfile {
   const BusinessProfile({
     required this.ownerName,
     required this.phone,
-    required this.shop,
+    required this.business,
   });
 
   final String ownerName;
   final String phone;
-  final Shop shop;
+  final Business business;
 }
 
 class MatchingInsights {
@@ -238,7 +238,7 @@ class MatchingInsights {
     this.averageArrivalMinutes,
     this.categoryWorkersAvailable = 0,
     this.generalWorkersAvailable = 0,
-    this.shopCategoryLabel = 'Worker',
+    this.businessCategoryLabel = 'Worker',
   });
 
   final int? estimatedArrivalMinutes;
@@ -253,7 +253,7 @@ class MatchingInsights {
   final int? averageArrivalMinutes;
   final int categoryWorkersAvailable;
   final int generalWorkersAvailable;
-  final String shopCategoryLabel;
+  final String businessCategoryLabel;
 }
 
 class SearchProgress {

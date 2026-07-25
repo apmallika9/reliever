@@ -6,8 +6,8 @@ import com.reliever.notification.domain.BusinessDeviceToken;
 import com.reliever.notification.event.WorkerInterestExpressedEvent;
 import com.reliever.notification.fcm.FcmClient;
 import com.reliever.notification.repository.BusinessDeviceTokenRepository;
-import com.reliever.shop.domain.Shop;
-import com.reliever.shop.repository.ShopRepository;
+import com.reliever.business.domain.Business;
+import com.reliever.business.repository.BusinessRepository;
 import com.reliever.shift.domain.Shift;
 import com.reliever.shift.repository.ShiftRepository;
 import org.slf4j.Logger;
@@ -28,20 +28,20 @@ public class WorkerInterestNotifier {
     private static final Logger log = LoggerFactory.getLogger(WorkerInterestNotifier.class);
 
     private final ShiftRepository shiftRepository;
-    private final ShopRepository shopRepository;
+    private final BusinessRepository businessRepository;
     private final UserRepository userRepository;
     private final BusinessDeviceTokenRepository deviceTokenRepository;
     private final FcmClient fcmClient;
 
     public WorkerInterestNotifier(
             ShiftRepository shiftRepository,
-            ShopRepository shopRepository,
+            BusinessRepository businessRepository,
             UserRepository userRepository,
             BusinessDeviceTokenRepository deviceTokenRepository,
             FcmClient fcmClient
     ) {
         this.shiftRepository = shiftRepository;
-        this.shopRepository = shopRepository;
+        this.businessRepository = businessRepository;
         this.userRepository = userRepository;
         this.deviceTokenRepository = deviceTokenRepository;
         this.fcmClient = fcmClient;
@@ -68,16 +68,16 @@ public class WorkerInterestNotifier {
         if (shift == null) {
             return;
         }
-        Shop shop = shopRepository.findById(shift.getShopId()).orElse(null);
-        if (shop == null) {
+        Business business = businessRepository.findById(shift.getBusinessId()).orElse(null);
+        if (business == null) {
             return;
         }
 
-        List<String> tokens = deviceTokenRepository.findByUserId(shop.getOwnerId()).stream()
+        List<String> tokens = deviceTokenRepository.findByUserId(business.getOwnerId()).stream()
                 .map(BusinessDeviceToken::getToken)
                 .toList();
         if (tokens.isEmpty()) {
-            log.debug("No business device tokens for owner {} (shift {})", shop.getOwnerId(), shiftId);
+            log.debug("No business device tokens for owner {} (shift {})", business.getOwnerId(), shiftId);
             return;
         }
 
@@ -87,7 +87,7 @@ public class WorkerInterestNotifier {
                 .orElse("A worker");
 
         String title = "New candidate for " + shift.getRoleTitle();
-        String body = workerName + " is interested · " + shop.getName();
+        String body = workerName + " is interested · " + business.getName();
 
         fcmClient.sendToTokens(
                 tokens,

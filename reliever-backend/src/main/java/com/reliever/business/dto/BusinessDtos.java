@@ -1,21 +1,24 @@
-package com.reliever.shop.dto;
+package com.reliever.business.dto;
 
-import com.reliever.common.domain.ShopType;
+import com.reliever.common.domain.BusinessType;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.util.UUID;
 
-public final class ShopDtos {
+/**
+ * API field names aligned with Business domain.
+ */
+public final class BusinessDtos {
 
-    private ShopDtos() {
+    private BusinessDtos() {
     }
 
     public record OnboardingRequest(
             @NotBlank @Size(max = 120) String ownerName,
-            @NotBlank @Size(max = 160) String shopName,
-            @NotNull ShopType shopType,
+            @NotBlank @Size(max = 160) String businessName,
+            @NotNull BusinessType businessType,
             @NotBlank @Size(max = 255) String addressLine,
             @NotBlank @Size(max = 120) String locality,
             Double latitude,
@@ -23,10 +26,10 @@ public final class ShopDtos {
     ) {
     }
 
-    public record UpdateShopRequest(
+    public record UpdateBusinessRequest(
             @NotBlank @Size(max = 120) String ownerName,
-            @NotBlank @Size(max = 160) String shopName,
-            @NotNull ShopType shopType,
+            @NotBlank @Size(max = 160) String businessName,
+            @NotNull BusinessType businessType,
             @NotBlank @Size(max = 255) String addressLine,
             @NotBlank @Size(max = 120) String locality,
             Double latitude,
@@ -34,10 +37,10 @@ public final class ShopDtos {
     ) {
     }
 
-    public record ShopResponse(
+    public record BusinessResponse(
             UUID id,
             String name,
-            ShopType shopType,
+            BusinessType businessType,
             String addressLine,
             String locality,
             Double latitude,

@@ -1,7 +1,7 @@
 package com.reliever.matching.support;
 
 import com.reliever.common.domain.ShiftStatus;
-import com.reliever.shop.domain.Shop;
+import com.reliever.business.domain.Business;
 import com.reliever.shift.domain.Shift;
 import com.reliever.worker.domain.WorkerProfile;
 
@@ -17,10 +17,10 @@ public final class ShiftMatchingEstimator {
     private ShiftMatchingEstimator() {
     }
 
-    public static int countMatchingWorkers(List<WorkerProfile> workers, Shop shop, Shift shift) {
+    public static int countMatchingWorkers(List<WorkerProfile> workers, Business business, Shift shift) {
         int count = 0;
         for (WorkerProfile worker : workers) {
-            if (ShiftMatchCriteria.matchesForNotify(worker, shop, shift)) {
+            if (ShiftMatchCriteria.matchesForNotify(worker, business, shift)) {
                 count++;
             }
         }
@@ -68,8 +68,8 @@ public final class ShiftMatchingEstimator {
         return Math.max(MIN_ARRIVAL_MINUTES, minutes);
     }
 
-    public static Integer estimateAverageArrivalMinutes(List<WorkerProfile> workers, Shop shop) {
-        if (shop.getLatitude() == null || shop.getLongitude() == null) {
+    public static Integer estimateAverageArrivalMinutes(List<WorkerProfile> workers, Business business) {
+        if (business.getLatitude() == null || business.getLongitude() == null) {
             return null;
         }
         List<Integer> estimates = new ArrayList<>();
@@ -77,8 +77,8 @@ public final class ShiftMatchingEstimator {
             Double distanceKm = ShiftMatchCriteria.distanceKm(
                     worker.getLatitude(),
                     worker.getLongitude(),
-                    shop.getLatitude(),
-                    shop.getLongitude()
+                    business.getLatitude(),
+                    business.getLongitude()
             );
             Integer minutes = estimateArrivalMinutes(distanceKm, ShiftStatus.ASSIGNED);
             if (minutes != null) {

@@ -1,11 +1,18 @@
+import 'dart:typed_data';
+
+import 'package:http/http.dart' as http;
+
 import '../../core/network/api_client.dart';
+import '../../core/network/api_exception.dart';
 import '../../models/models.dart';
 import '../mappers/domain_mappers.dart';
 
 class WorkerRepository {
-  WorkerRepository(this._apiClient);
+  WorkerRepository(this._apiClient, {http.Client? httpClient})
+      : _httpClient = httpClient ?? http.Client();
 
   final ApiClient _apiClient;
+  final http.Client _httpClient;
 
   Future<WorkerProfile> getProfile() async {
     final json = await _apiClient.get('/worker/profile', authenticated: true);
@@ -15,7 +22,7 @@ class WorkerRepository {
   Future<WorkerProfile> upsertProfile({
     required String fullName,
     required String skills,
-    required List<ShopType> preferredCategories,
+    required List<BusinessType> preferredCategories,
     required WorkerGender gender,
     required AvailabilityStatus availabilityStatus,
     required int workRadiusKm,
@@ -32,7 +39,7 @@ class WorkerRepository {
         'fullName': fullName,
         'skills': skills,
         'preferredCategories':
-            preferredCategories.map(shopTypeToApi).toList(),
+            preferredCategories.map(businessTypeToApi).toList(),
         'gender': workerGenderToApi(gender),
         'availabilityStatus': availabilityToApi(availabilityStatus),
         'availableUntil': localTimeMinutesToApi(availableUntilMinutes),
@@ -46,10 +53,95 @@ class WorkerRepository {
     return profileFromJson(json);
   }
 
+  Future<WorkerProfile> uploadProfilePhoto({
+    required Uint8List bytes,
+    required String fileName,
+    required String contentType,
+  }) {
+    return _uploadMedia(
+      presignPath: '/worker/profile/photo/upload-url',
+      confirmPath: '/worker/profile/photo/confirm',
+      bytes: bytes,
+      fileName: fileName,
+      contentType: contentType,
+    );
+  }
+
+  Future<WorkerProfile> deleteProfilePhoto() async {
+    await _apiClient.delete('/worker/profile/photo', authenticated: true);
+    return getProfile();
+  }
+
+  Future<WorkerProfile> uploadAadhaar({
+    required Uint8List bytes,
+    required String fileName,
+    required String contentType,
+  }) {
+    return _uploadMedia(
+      presignPath: '/worker/kyc/aadhaar/upload-url',
+      confirmPath: '/worker/kyc/aadhaar/confirm',
+      bytes: bytes,
+      fileName: fileName,
+      contentType: contentType,
+    );
+  }
+
+  Future<WorkerProfile> _uploadMedia({
+    required String presignPath,
+    required String confirmPath,
+    required Uint8List bytes,
+    required String fileName,
+    required String contentType,
+  }) async {
+    final presign = await _apiClient.post(
+      presignPath,
+      authenticated: true,
+      body: {
+        'fileName': fileName,
+        'contentType': contentType,
+      },
+    );
+    final uploadUrl = presign['uploadUrl'] as String?;
+    final objectKey = presign['objectKey'] as String?;
+    final putContentType =
+        (presign['contentType'] as String?) ?? contentType;
+    if (uploadUrl == null || objectKey == null) {
+      throw ApiException.network('Upload URL was not returned by the server');
+    }
+
+    late final http.Response putResponse;
+    try {
+      putResponse = await _httpClient.put(
+        Uri.parse(uploadUrl),
+        headers: {'Content-Type': putContentType},
+        body: bytes,
+      );
+    } catch (_) {
+      throw ApiException.network('Unable to upload file to storage');
+    }
+    if (putResponse.statusCode < 200 || putResponse.statusCode >= 300) {
+      throw ApiException(
+        statusCode: putResponse.statusCode,
+        code: 'STORAGE_UPLOAD_FAILED',
+        message: 'File upload failed (${putResponse.statusCode})',
+      );
+    }
+
+    final confirmed = await _apiClient.post(
+      confirmPath,
+      authenticated: true,
+      body: {
+        'objectKey': objectKey,
+        'contentType': putContentType,
+      },
+    );
+    return profileFromJson(confirmed);
+  }
+
   Future<List<JobCard>> listJobs(JobFilters filters) async {
     final params = <String, String>{};
     if (filters.category != null) {
-      params['category'] = shopTypeToApi(filters.category!);
+      params['category'] = businessTypeToApi(filters.category!);
     }
     if (filters.maxDistanceKm != null) {
       params['maxDistanceKm'] = '${filters.maxDistanceKm}';
@@ -132,9 +224,9 @@ class WorkerRepository {
     return myShiftFromJson(json);
   }
 
-  Future<MyShift> rateShop(String shiftId, int stars) async {
+  Future<MyShift> rateBusiness(String shiftId, int stars) async {
     final json = await _apiClient.post(
-      '/worker/shifts/$shiftId/rate-shop',
+      '/worker/shifts/$shiftId/rate-business',
       authenticated: true,
       body: {'stars': stars},
     );

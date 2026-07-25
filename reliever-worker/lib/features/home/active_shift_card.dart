@@ -178,7 +178,7 @@ class _ActiveShiftCardState extends State<ActiveShiftCard> {
     );
     if (confirmed != true) return;
     await _run(() async {
-      await appState.rateShop(shiftId, stars);
+      await appState.rateBusiness(shiftId, stars);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Thanks for rating')),
@@ -236,7 +236,7 @@ class _ActiveShiftCardState extends State<ActiveShiftCard> {
           ),
           const SizedBox(height: 6),
           Text(
-            '${shift.roleTitle} · ${shift.shopName}',
+            '${shift.roleTitle} · ${shift.businessName}',
             style: GoogleFonts.fraunces(
               fontSize: 22,
               fontWeight: FontWeight.w700,

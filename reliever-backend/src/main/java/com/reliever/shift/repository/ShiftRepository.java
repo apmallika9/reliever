@@ -10,7 +10,7 @@ import java.util.UUID;
 
 public interface ShiftRepository extends JpaRepository<Shift, UUID> {
 
-    List<Shift> findByShopIdOrderByCreatedAtDesc(UUID shopId);
+    List<Shift> findByBusinessIdOrderByCreatedAtDesc(UUID businessId);
 
     List<Shift> findByStatusInOrderByCreatedAtDesc(Collection<ShiftStatus> statuses);
 

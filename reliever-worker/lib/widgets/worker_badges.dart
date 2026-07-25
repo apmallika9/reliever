@@ -51,12 +51,12 @@ List<WorkerBadge> badgesFromCodes(Iterable<String> codes) {
       .toList();
 }
 
-List<WorkerBadge> badgesForProfile(WorkerProfile? profile, {bool verified = false}) {
+List<WorkerBadge> badgesForProfile(WorkerProfile? profile, {bool? verified}) {
   if (profile == null) return const [];
   return computeWorkerBadges(
     ratingAvg: profile.ratingAvg > 0 ? profile.ratingAvg : 5.0,
     completedShifts: profile.completedShifts,
-    verified: verified,
+    verified: verified ?? profile.isAadhaarVerified,
   );
 }
 

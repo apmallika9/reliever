@@ -8,8 +8,8 @@ import com.reliever.matching.domain.ShiftInterest.InterestStatus;
 import com.reliever.matching.repository.ShiftInterestRepository;
 import com.reliever.matching.repository.ShiftJobViewRepository;
 import com.reliever.matching.support.ShiftMatchingEstimator;
-import com.reliever.shop.domain.Shop;
-import com.reliever.shop.service.ShopService;
+import com.reliever.business.domain.Business;
+import com.reliever.business.service.BusinessService;
 import com.reliever.shift.domain.Shift;
 import com.reliever.shift.dto.ShiftDtos.SearchProgressResponse;
 import com.reliever.shift.repository.ShiftRepository;
@@ -29,20 +29,20 @@ public class ShiftSearchProgressService {
     private final ShiftInterestRepository shiftInterestRepository;
     private final ShiftJobViewRepository shiftJobViewRepository;
     private final WorkerProfileRepository workerProfileRepository;
-    private final ShopService shopService;
+    private final BusinessService businessService;
 
     public ShiftSearchProgressService(
             ShiftRepository shiftRepository,
             ShiftInterestRepository shiftInterestRepository,
             ShiftJobViewRepository shiftJobViewRepository,
             WorkerProfileRepository workerProfileRepository,
-            ShopService shopService
+            BusinessService businessService
     ) {
         this.shiftRepository = shiftRepository;
         this.shiftInterestRepository = shiftInterestRepository;
         this.shiftJobViewRepository = shiftJobViewRepository;
         this.workerProfileRepository = workerProfileRepository;
-        this.shopService = shopService;
+        this.businessService = businessService;
     }
 
     @Transactional(readOnly = true)
@@ -50,10 +50,10 @@ public class ShiftSearchProgressService {
         AuthenticatedUser owner = SecurityUtils.requireUser();
         Shift shift = shiftRepository.findById(shiftId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SHIFT_NOT_FOUND", "Shift not found"));
-        Shop shop = shopService.requireOwnedShop(shift.getShopId(), owner.userId());
+        Business business = businessService.requireOwnedBusiness(shift.getBusinessId(), owner.userId());
 
         List<WorkerProfile> workers = workerProfileRepository.findAll();
-        int workersNotified = ShiftMatchingEstimator.countMatchingWorkers(workers, shop, shift);
+        int workersNotified = ShiftMatchingEstimator.countMatchingWorkers(workers, business, shift);
         int workersViewed = shiftJobViewRepository.countByShiftId(shiftId);
         int workersAccepted = shiftInterestRepository
                 .findByShiftIdAndStatusOrderByCreatedAtAsc(shiftId, InterestStatus.INTERESTED)

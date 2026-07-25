@@ -29,7 +29,7 @@ class _JobFiltersSheet extends StatefulWidget {
 }
 
 class _JobFiltersSheetState extends State<_JobFiltersSheet> {
-  late ShopType? _category;
+  late BusinessType? _category;
   late double? _maxDistance;
   late final TextEditingController _minPayController;
   late bool _urgentOnly;
@@ -94,18 +94,18 @@ class _JobFiltersSheetState extends State<_JobFiltersSheet> {
             ],
           ),
           const SizedBox(height: 8),
-          DropdownButtonFormField<ShopType?>(
+          DropdownButtonFormField<BusinessType?>(
             initialValue: _category,
             decoration: const InputDecoration(
               labelText: 'Category',
               prefixIcon: Icon(Icons.category_outlined),
             ),
             items: [
-              const DropdownMenuItem<ShopType?>(
+              const DropdownMenuItem<BusinessType?>(
                 value: null,
                 child: Text('Any category'),
               ),
-              ...ShopType.values.map(
+              ...BusinessType.values.map(
                 (t) => DropdownMenuItem(value: t, child: Text(t.label)),
               ),
             ],

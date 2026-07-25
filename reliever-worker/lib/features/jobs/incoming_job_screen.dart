@@ -247,7 +247,7 @@ class _IncomingJobScreenState extends State<IncomingJobScreen>
           FadeSlideIn(
             delay: const Duration(milliseconds: 80),
             child: Text(
-              job.shopType.label.replaceAll(' Store', ''),
+              job.businessType.label.replaceAll(' Store', ''),
               style: GoogleFonts.dmSans(
                 fontSize: 22,
                 fontWeight: FontWeight.w700,

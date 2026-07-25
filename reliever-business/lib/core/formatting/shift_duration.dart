@@ -39,6 +39,36 @@ bool isOpenShiftExpired(ShiftStatus status, DateTime startTime, [DateTime? now])
   return !startTime.isAfter(now ?? DateTime.now());
 }
 
+/// True once the shift end time has passed (should leave the Open list).
+bool isShiftPastEnd(DateTime endTime, [DateTime? now]) {
+  return !endTime.isAfter(now ?? DateTime.now());
+}
+
+/// Calendar day of [date] is before today.
+bool isShiftDatePast(DateTime date, [DateTime? now]) {
+  final n = now ?? DateTime.now();
+  final shiftDay = DateTime(date.year, date.month, date.day);
+  final today = DateTime(n.year, n.month, n.day);
+  return shiftDay.isBefore(today);
+}
+
+/// Shift should no longer appear under Open (ended, or unfilled past start).
+bool isShiftClosedForOpenList(
+  ShiftStatus status,
+  DateTime startTime,
+  DateTime endTime, [
+  DateTime? now,
+]) {
+  if (status == ShiftStatus.completed || status == ShiftStatus.cancelled) {
+    return true;
+  }
+  final n = now ?? DateTime.now();
+  if (isShiftPastEnd(endTime, n) || isShiftDatePast(startTime, n)) {
+    return true;
+  }
+  return isOpenShiftExpired(status, startTime, n);
+}
+
 /// e.g. `2 hr 15 min left to find a worker` or `Search window ended`.
 String formatRemainingToMatch(DateTime startTime, [DateTime? now]) {
   final remaining = remainingToMatch(startTime, now);
@@ -52,7 +82,7 @@ String formatRemainingToMatch(DateTime startTime, [DateTime? now]) {
 String formatMinutesUntilStart(DateTime startTime, [DateTime? now]) {
   final remaining = remainingToMatch(startTime, now);
   final minutes = remaining.inMinutes;
-  if (minutes <= 0) return 'Now';
+  if (minutes <= 0) return 'Started';
   if (minutes == 1) return '1 minute';
   if (minutes < 60) return '$minutes minutes';
   return formatShiftDuration(remaining);

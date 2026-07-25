@@ -18,7 +18,7 @@ See [reliever-backend/STANDARDS.md](../reliever-backend/STANDARDS.md) for full d
 | Area | Standard |
 |------|----------|
 | Java | 21 LTS |
-| Structure | Modular monolith (`auth`, `shop`, `shift`, `matching`) |
+| Structure | Modular monolith (`auth`, `business`, `shift`, `matching`) |
 | API | REST `/api/v1`, OpenAPI documented |
 | Auth | JWT + OTP; role-scoped routes |
 | DB | PostgreSQL + Flyway; no `ddl-auto: update` in prod |

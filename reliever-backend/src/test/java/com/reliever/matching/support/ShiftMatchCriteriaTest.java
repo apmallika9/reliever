@@ -1,8 +1,8 @@
 package com.reliever.matching.support;
 
 import com.reliever.common.domain.GenderPreference;
-import com.reliever.common.domain.ShopType;
-import com.reliever.shop.domain.Shop;
+import com.reliever.common.domain.BusinessType;
+import com.reliever.business.domain.Business;
 import com.reliever.shift.domain.Shift;
 import com.reliever.worker.domain.AvailabilityStatus;
 import com.reliever.worker.domain.WorkerGender;
@@ -27,17 +27,17 @@ class ShiftMatchCriteriaTest {
         when(profile.getLongitude()).thenReturn(77.59);
         when(profile.getWorkRadiusKm()).thenReturn(5);
 
-        Shop shop = mock(Shop.class);
-        when(shop.getShopType()).thenReturn(ShopType.PHARMACY);
-        when(shop.getLatitude()).thenReturn(12.98);
-        when(shop.getLongitude()).thenReturn(77.60);
+        Business business = mock(Business.class);
+        when(business.getBusinessType()).thenReturn(BusinessType.PHARMACY);
+        when(business.getLatitude()).thenReturn(12.98);
+        when(business.getLongitude()).thenReturn(77.60);
 
         Shift shift = mock(Shift.class);
         when(shift.isUrgent()).thenReturn(false);
         when(shift.getGenderPreference()).thenReturn(GenderPreference.ANY);
         when(shift.getSkillsRequired()).thenReturn("billing");
 
-        assertTrue(ShiftMatchCriteria.matchesForNotify(profile, shop, shift));
+        assertTrue(ShiftMatchCriteria.matchesForNotify(profile, business, shift));
     }
 
     @Test
@@ -51,16 +51,16 @@ class ShiftMatchCriteriaTest {
         when(profile.getLongitude()).thenReturn(77.59);
         when(profile.getWorkRadiusKm()).thenReturn(5);
 
-        Shop shop = mock(Shop.class);
-        when(shop.getShopType()).thenReturn(ShopType.PHARMACY);
-        when(shop.getLatitude()).thenReturn(12.98);
-        when(shop.getLongitude()).thenReturn(77.60);
+        Business business = mock(Business.class);
+        when(business.getBusinessType()).thenReturn(BusinessType.PHARMACY);
+        when(business.getLatitude()).thenReturn(12.98);
+        when(business.getLongitude()).thenReturn(77.60);
 
         Shift shift = mock(Shift.class);
         when(shift.isUrgent()).thenReturn(false);
         when(shift.getGenderPreference()).thenReturn(GenderPreference.ANY);
         when(shift.getSkillsRequired()).thenReturn(null);
 
-        assertFalse(ShiftMatchCriteria.matchesForNotify(profile, shop, shift));
+        assertFalse(ShiftMatchCriteria.matchesForNotify(profile, business, shift));
     }
 }

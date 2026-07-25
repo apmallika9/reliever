@@ -34,4 +34,4 @@ Start with a **modular monolith** — one deployable Spring Boot application wit
 
 ### Neutral
 
-- Target logical services (Auth, Shop, Job, Matching, Notification, Rating, Payment) are documented in ADR 0005 regardless of deployment topology.
+- Target logical services (Auth, Business, Job, Matching, Notification, Rating, Payment) are documented in ADR 0005 regardless of deployment topology.

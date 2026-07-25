@@ -1,0 +1,12 @@
+# Build context ignores — keep image lean and avoid leaking local secrets.
+target/
+.git/
+.idea/
+.vscode/
+*.iml
+.env
+.env.local
+*.md
+Dockerfile
+docker-compose.yml
+.dockerignore

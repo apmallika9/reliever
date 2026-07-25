@@ -20,7 +20,7 @@ public final class MatchingInsightsDtos {
             Integer averageArrivalMinutes,
             int categoryWorkersAvailable,
             int generalWorkersAvailable,
-            String shopCategoryLabel
+            String businessCategoryLabel
     ) {
     }
 }

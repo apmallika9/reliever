@@ -5,18 +5,35 @@ spring:
     password: ${RELIEVER_DB_PASSWORD}
   data:
     redis:
+      # Portable: any host that speaks Redis (local, Compose, or a managed addon).
       host: ${RELIEVER_REDIS_HOST}
-      port: ${RELIEVER_REDIS_PORT}
+      port: ${RELIEVER_REDIS_PORT:6379}
+      password: ${RELIEVER_REDIS_PASSWORD:}
+      ssl:
+        enabled: ${RELIEVER_REDIS_SSL:false}
 
 reliever:
   security:
     jwt:
       secret: ${RELIEVER_JWT_SECRET}
+    otp:
+      # Require explicit SMS provider in production (MSG91 recommended for India).
+      provider: ${RELIEVER_OTP_PROVIDER}
+      store: ${RELIEVER_OTP_STORE:redis}
+      # Never return OTP in API responses in production.
+      expose-in-response: false
 
 management:
   endpoint:
     health:
       show-details: never
+
+# Disable OpenAPI UI/docs in production (also blocked by SecurityConfig).
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
 
 logging:
   level:

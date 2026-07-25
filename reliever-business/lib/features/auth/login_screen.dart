@@ -80,7 +80,7 @@ class _LoginScreenState extends State<LoginScreen> {
       if (appState.onboardingComplete) {
         context.go(AppRoutes.home);
       } else {
-        context.go('${AppRoutes.signup}?step=shop');
+        context.go('${AppRoutes.signup}?step=business');
       }
     } on ApiException catch (error) {
       if (!mounted) return;
@@ -126,7 +126,7 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               const SizedBox(height: 8),
               const Text(
-                'Sign in to request emergency cover at your shop.',
+                'Sign in to request emergency cover at your business.',
                 style: TextStyle(
                   fontSize: 15,
                   color: AppColors.textSecondary,

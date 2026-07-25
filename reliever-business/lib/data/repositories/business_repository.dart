@@ -2,15 +2,15 @@ import '../../core/network/api_client.dart';
 import '../../models/models.dart';
 import '../mappers/domain_mappers.dart';
 
-class ShopRepository {
-  ShopRepository(this._apiClient);
+class BusinessRepository {
+  BusinessRepository(this._apiClient);
 
   final ApiClient _apiClient;
 
   Future<BusinessProfile> completeOnboarding({
     required String ownerName,
-    required String shopName,
-    required ShopType shopType,
+    required String businessName,
+    required BusinessType businessType,
     required String addressLine,
     required String locality,
     double? latitude,
@@ -21,45 +21,45 @@ class ShopRepository {
       authenticated: true,
       body: {
         'ownerName': ownerName,
-        'shopName': shopName,
-        'shopType': shopTypeToApi(shopType),
+        'businessName': businessName,
+        'businessType': businessTypeToApi(businessType),
         'addressLine': addressLine,
         'locality': locality,
         'latitude': latitude,
         'longitude': longitude,
       },
     );
-    return businessProfileFromShopJson(json, ownerName: ownerName);
+    return businessProfileFromJson(json, ownerName: ownerName);
   }
 
-  Future<BusinessProfile> getMyShop() async {
-    final json = await _apiClient.get('/business/shop', authenticated: true);
-    return businessProfileFromShopJson(json);
+  Future<BusinessProfile> getMyBusiness() async {
+    final json = await _apiClient.get('/business/profile', authenticated: true);
+    return businessProfileFromJson(json);
   }
 
-  Future<BusinessProfile> updateShop({
+  Future<BusinessProfile> updateMyBusiness({
     required String ownerName,
-    required String shopName,
-    required ShopType shopType,
+    required String businessName,
+    required BusinessType businessType,
     required String addressLine,
     required String locality,
     double? latitude,
     double? longitude,
   }) async {
     final json = await _apiClient.put(
-      '/business/shop',
+      '/business/profile',
       authenticated: true,
       body: {
         'ownerName': ownerName,
-        'shopName': shopName,
-        'shopType': shopTypeToApi(shopType),
+        'businessName': businessName,
+        'businessType': businessTypeToApi(businessType),
         'addressLine': addressLine,
         'locality': locality,
         'latitude': latitude,
         'longitude': longitude,
       },
     );
-    return businessProfileFromShopJson(json);
+    return businessProfileFromJson(json);
   }
 
   Future<void> registerDeviceToken(

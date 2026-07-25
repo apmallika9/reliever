@@ -5,6 +5,7 @@ spring:
       - org.springframework.boot.autoconfigure.data.redis.RedisReactiveAutoConfiguration
       - org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration
   datasource:
+    # Local-only defaults — match docker-compose.yml. Never use these outside the `dev` profile.
     url: ${RELIEVER_DB_URL:jdbc:postgresql://localhost:5432/reliever}
     username: ${RELIEVER_DB_USERNAME:reliever}
     password: ${RELIEVER_DB_PASSWORD:reliever_dev_password}
@@ -12,11 +13,13 @@ spring:
 reliever:
   security:
     jwt:
+      # Local-only default (32+ chars). Prod profile requires RELIEVER_JWT_SECRET with no default.
       secret: ${RELIEVER_JWT_SECRET:dev-only-secret-change-before-production-32chars}
     otp:
-      provider: DEV_UI
-      store: in-memory
-      expose-in-response: true
+      # Defaults keep on-screen OTP for local testing; override via .env to try real SMS.
+      provider: ${RELIEVER_OTP_PROVIDER:DEV_UI}
+      store: ${RELIEVER_OTP_STORE:in-memory}
+      expose-in-response: ${RELIEVER_OTP_EXPOSE_IN_RESPONSE:true}
   cors:
     allowed-origin-patterns:
       - http://localhost:*

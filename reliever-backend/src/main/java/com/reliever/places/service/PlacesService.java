@@ -31,7 +31,6 @@ import java.util.List;
 @Service
 public class PlacesService {
 
-    private static final String AUTOCOMPLETE_URL = "https://places.googleapis.com/v1/places:autocomplete";
     private static final String DETAILS_FIELD_MASK =
             "id,formattedAddress,shortFormattedAddress,location,addressComponents";
 
@@ -58,10 +57,12 @@ public class PlacesService {
             ObjectNode body = objectMapper.createObjectNode();
             body.put("input", query.trim());
             ArrayNode regions = body.putArray("includedRegionCodes");
-            regions.add("in");
-            body.put("languageCode", "en");
+            for (String region : properties.googleMaps().resolvedRegionCodes()) {
+                regions.add(region);
+            }
+            body.put("languageCode", properties.googleMaps().resolvedLanguageCode());
 
-            JsonNode root = postJson(AUTOCOMPLETE_URL, body.toString());
+            JsonNode root = postJson(properties.googleMaps().autocompleteUrl(), body.toString());
 
             List<Suggestion> suggestions = new ArrayList<>();
             for (JsonNode suggestion : root.path("suggestions")) {
@@ -108,7 +109,7 @@ public class PlacesService {
             if (id.startsWith("places/")) {
                 id = id.substring("places/".length());
             }
-            String url = "https://places.googleapis.com/v1/places/" + encodePathSegment(id);
+            String url = properties.googleMaps().placeDetailsUrl(encodePathSegment(id));
             JsonNode result = getJson(url, DETAILS_FIELD_MASK);
 
             String formatted = result.path("formattedAddress").asText("");
@@ -144,7 +145,7 @@ public class PlacesService {
             return new ReverseGeocodeResponse(false, null, null);
         }
         try {
-            String url = "https://maps.googleapis.com/maps/api/geocode/json"
+            String url = properties.googleMaps().geocodeUrl()
                     + "?latlng=" + latitude + "," + longitude
                     + "&key=" + encode(properties.googleMaps().apiKey());
             JsonNode root = getLegacyJson(url);

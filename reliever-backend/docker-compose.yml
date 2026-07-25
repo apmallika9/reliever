@@ -27,5 +27,36 @@ services:
       timeout: 5s
       retries: 10
 
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: reliever-api
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      RELIEVER_DB_URL: jdbc:postgresql://postgres:5432/reliever
+      RELIEVER_DB_USERNAME: reliever
+      RELIEVER_DB_PASSWORD: reliever_dev_password
+      RELIEVER_REDIS_HOST: redis
+      RELIEVER_REDIS_PORT: "6379"
+      RELIEVER_JWT_SECRET: ${RELIEVER_JWT_SECRET:-dev-only-secret-change-before-production-32chars}
+      RELIEVER_OTP_PROVIDER: ${RELIEVER_OTP_PROVIDER:-DEV_UI}
+      RELIEVER_OTP_EXPOSE_IN_RESPONSE: ${RELIEVER_OTP_EXPOSE_IN_RESPONSE:-true}
+      RELIEVER_GOOGLE_MAPS_API_KEY: ${RELIEVER_GOOGLE_MAPS_API_KEY:-}
+      RELIEVER_FCM_CREDENTIALS_JSON: ${RELIEVER_FCM_CREDENTIALS_JSON:-}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/actuator/health | grep -q UP"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
 volumes:
   reliever_pg_data:

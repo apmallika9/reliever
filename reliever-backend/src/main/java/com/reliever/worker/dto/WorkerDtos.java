@@ -2,7 +2,7 @@ package com.reliever.worker.dto;
 
 import com.reliever.common.domain.GenderPreference;
 import com.reliever.common.domain.ShiftStatus;
-import com.reliever.common.domain.ShopType;
+import com.reliever.common.domain.BusinessType;
 import com.reliever.worker.domain.AvailabilityStatus;
 import com.reliever.worker.domain.WorkerGender;
 import com.reliever.worker.domain.WorkerVehicle;
@@ -25,7 +25,7 @@ public final class WorkerDtos {
     public record UpsertProfileRequest(
             @NotBlank @Size(max = 120) String fullName,
             @Size(max = 1000) String skills,
-            List<ShopType> preferredCategories,
+            List<BusinessType> preferredCategories,
             WorkerGender gender,
             @NotNull AvailabilityStatus availabilityStatus,
             LocalTime availableUntil,
@@ -42,7 +42,7 @@ public final class WorkerDtos {
             String fullName,
             String phone,
             String skills,
-            List<ShopType> preferredCategories,
+            List<BusinessType> preferredCategories,
             WorkerGender gender,
             AvailabilityStatus availabilityStatus,
             LocalTime availableUntil,
@@ -52,15 +52,39 @@ public final class WorkerDtos {
             Double latitude,
             Double longitude,
             String locationLabel,
-            int workRadiusKm
+            int workRadiusKm,
+            String profilePhotoUrl,
+            boolean hasAadhaar,
+            String aadhaarVerificationStatus
+    ) {
+    }
+
+    public record PresignUploadRequest(
+            @NotBlank @Size(max = 200) String fileName,
+            @NotBlank @Size(max = 100) String contentType
+    ) {
+    }
+
+    public record PresignUploadResponse(
+            String uploadUrl,
+            String objectKey,
+            String method,
+            String contentType,
+            long expiresInSeconds
+    ) {
+    }
+
+    public record ConfirmUploadRequest(
+            @NotBlank @Size(max = 512) String objectKey,
+            @NotBlank @Size(max = 100) String contentType
     ) {
     }
 
     public record JobCardResponse(
             UUID id,
             String roleTitle,
-            String shopName,
-            ShopType shopType,
+            String businessName,
+            BusinessType businessType,
             String locality,
             LocalDate shiftDate,
             LocalTime startTime,
@@ -78,8 +102,8 @@ public final class WorkerDtos {
     public record JobDetailResponse(
             UUID id,
             String roleTitle,
-            String shopName,
-            ShopType shopType,
+            String businessName,
+            BusinessType businessType,
             String addressLine,
             String locality,
             LocalDate shiftDate,
@@ -92,16 +116,16 @@ public final class WorkerDtos {
             ShiftStatus status,
             Double distanceKm,
             boolean interested,
-            Double shopLatitude,
-            Double shopLongitude
+            Double businessLatitude,
+            Double businessLongitude
     ) {
     }
 
     public record MyShiftResponse(
             UUID id,
             String roleTitle,
-            String shopName,
-            ShopType shopType,
+            String businessName,
+            BusinessType businessType,
             String locality,
             LocalDate shiftDate,
             LocalTime startTime,
@@ -112,7 +136,7 @@ public final class WorkerDtos {
             String workerRelation,
             String paymentStatus,
             boolean lateArrival,
-            Integer shopRatingStars,
+            Integer businessRatingStars,
             Integer workerRatingStars
     ) {
     }
@@ -132,7 +156,7 @@ public final class WorkerDtos {
     ) {
     }
 
-    public record RateShopRequest(
+    public record RateBusinessRequest(
             @jakarta.validation.constraints.Min(1) @jakarta.validation.constraints.Max(5) int stars,
             @Size(max = 500) String comment
     ) {

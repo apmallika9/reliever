@@ -12,13 +12,13 @@ import '../../widgets/place_search_field.dart';
 import 'widgets/auth_error_banner.dart';
 import 'widgets/dev_otp_banner.dart';
 
-/// Continuous owner signup: name+phone → OTP → shop setup.
+/// Continuous owner signup: name+phone → OTP → business setup.
 ///
-/// Use [initialStep] = 2 when a signed-in owner still needs shop setup.
+/// Use [initialStep] = 2 when a signed-in owner still needs business setup.
 class SignupScreen extends StatefulWidget {
   const SignupScreen({super.key, this.initialStep = 0});
 
-  /// 0 = owner details, 1 = OTP, 2 = shop details
+  /// 0 = owner details, 1 = OTP, 2 = business details
   final int initialStep;
 
   @override
@@ -30,10 +30,10 @@ class _SignupScreenState extends State<SignupScreen> {
   final _ownerNameController = TextEditingController();
   final _phoneController = TextEditingController(text: '+91');
   final _otpController = TextEditingController();
-  final _shopNameController = TextEditingController();
+  final _businessNameController = TextEditingController();
   final _addressController = TextEditingController();
   final _localityController = TextEditingController();
-  ShopType _shopType = ShopType.grocery;
+  BusinessType _businessType = BusinessType.grocery;
   double? _latitude;
   double? _longitude;
   bool _isSubmitting = false;
@@ -61,7 +61,7 @@ class _SignupScreenState extends State<SignupScreen> {
     _ownerNameController.dispose();
     _phoneController.dispose();
     _otpController.dispose();
-    _shopNameController.dispose();
+    _businessNameController.dispose();
     _addressController.dispose();
     _localityController.dispose();
     super.dispose();
@@ -74,7 +74,7 @@ class _SignupScreenState extends State<SignupScreen> {
       case 1:
         return 'Verify phone';
       default:
-        return 'Set up your shop';
+        return 'Set up your business';
     }
   }
 
@@ -162,17 +162,17 @@ class _SignupScreenState extends State<SignupScreen> {
       return;
     }
 
-    final shopName = _shopNameController.text.trim();
+    final businessName = _businessNameController.text.trim();
     final address = _addressController.text.trim();
     final locality = _localityController.text.trim();
     final ownerName = _ownerNameController.text.trim().isNotEmpty
         ? _ownerNameController.text.trim()
         : (appState.pendingOwnerName ?? 'Owner');
 
-    if (shopName.isEmpty || address.isEmpty || locality.isEmpty) {
+    if (businessName.isEmpty || address.isEmpty || locality.isEmpty) {
       showApiError(
         context,
-        ApiException.network('Please fill in all shop details'),
+        ApiException.network('Please fill in all business details'),
       );
       return;
     }
@@ -181,8 +181,8 @@ class _SignupScreenState extends State<SignupScreen> {
     try {
       await appState.completeOnboarding(
         ownerName: ownerName,
-        shopName: shopName,
-        shopType: _shopType,
+        businessName: businessName,
+        businessType: _businessType,
         addressLine: address,
         locality: locality,
         latitude: _latitude,
@@ -304,7 +304,7 @@ class _SignupScreenState extends State<SignupScreen> {
             ),
             const SizedBox(height: 8),
             const Text(
-              'We will verify your phone, then set up your shop.',
+              'We will verify your phone, then set up your business.',
               style: TextStyle(color: AppColors.textSecondary),
             ),
             const SizedBox(height: 24),
@@ -377,7 +377,7 @@ class _SignupScreenState extends State<SignupScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Your shop details',
+              'Your business details',
               style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 8),
@@ -387,20 +387,20 @@ class _SignupScreenState extends State<SignupScreen> {
             ),
             const SizedBox(height: 24),
             TextField(
-              controller: _shopNameController,
+              controller: _businessNameController,
               decoration: const InputDecoration(
-                labelText: 'Shop name',
+                labelText: 'Business name',
                 prefixIcon: Icon(Icons.store_outlined),
               ),
             ),
             const SizedBox(height: 16),
-            DropdownButtonFormField<ShopType>(
-              initialValue: _shopType,
+            DropdownButtonFormField<BusinessType>(
+              initialValue: _businessType,
               decoration: const InputDecoration(
-                labelText: 'Shop type',
+                labelText: 'Business type',
                 prefixIcon: Icon(Icons.category_outlined),
               ),
-              items: ShopType.values
+              items: BusinessType.values
                   .map(
                     (type) => DropdownMenuItem(
                       value: type,
@@ -409,14 +409,14 @@ class _SignupScreenState extends State<SignupScreen> {
                   )
                   .toList(),
               onChanged: (value) {
-                if (value != null) setState(() => _shopType = value);
+                if (value != null) setState(() => _businessType = value);
               },
             ),
             const SizedBox(height: 16),
             PlaceSearchField(
               placesRepository: appState.placesRepository,
               controller: _addressController,
-              labelText: 'Shop address',
+              labelText: 'Business address',
               helperText: _latitude != null && _longitude != null
                   ? 'Pinned (${_latitude!.toStringAsFixed(4)}, ${_longitude!.toStringAsFixed(4)})'
                   : 'Pick a Google suggestion to pin coordinates',

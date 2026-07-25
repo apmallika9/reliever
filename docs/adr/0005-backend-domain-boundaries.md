@@ -14,7 +14,7 @@ Organize the backend into the following **logical modules**. Implement as packag
 | Module | Responsibility |
 |--------|----------------|
 | **User / Auth** | Registration, login, roles (`OWNER`, `WORKER`), profile, verification status |
-| **Shop / Catalog** | Shop profile, type (grocery, pharmacy, bakery, etc.), location, preferences |
+| **Business** | Business profile (venue), type (grocery, pharmacy, bakery, etc.), location, preferences. Package: `com.reliever.business`. |
 | **Job / Shift** | Create request, lifecycle, assignment, attendance hooks |
 | **Matching** | Geo, category, skills, availability, ranking (top-N for owner selection) |
 | **Notification** | Push (FCM/APNs), SMS fallback, urgency / emergency broadcasts |

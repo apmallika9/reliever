@@ -1,0 +1,36 @@
+spring:
+  datasource:
+    url: ${RELIEVER_DB_URL:jdbc:postgresql://postgres:5432/reliever}
+    username: ${RELIEVER_DB_USERNAME:reliever}
+    password: ${RELIEVER_DB_PASSWORD:reliever_dev_password}
+  data:
+    redis:
+      host: ${RELIEVER_REDIS_HOST:redis}
+      port: ${RELIEVER_REDIS_PORT:6379}
+      password: ${RELIEVER_REDIS_PASSWORD:}
+      ssl:
+        enabled: ${RELIEVER_REDIS_SSL:false}
+
+reliever:
+  security:
+    jwt:
+      # Compose/local Docker only — override in real deployments.
+      secret: ${RELIEVER_JWT_SECRET:dev-only-secret-change-before-production-32chars}
+    otp:
+      provider: ${RELIEVER_OTP_PROVIDER:DEV_UI}
+      store: ${RELIEVER_OTP_STORE:redis}
+      expose-in-response: ${RELIEVER_OTP_EXPOSE_IN_RESPONSE:true}
+  cors:
+    allowed-origin-patterns:
+      - http://localhost:*
+      - http://127.0.0.1:*
+      - https://*.ngrok-free.dev
+      - https://*.ngrok-free.app
+      - https://*.ngrok.io
+      - https://*.trycloudflare.com
+    allowed-headers: Authorization,Content-Type,X-Request-Id,ngrok-skip-browser-warning
+
+logging:
+  level:
+    com.reliever: INFO
+    org.springframework.security: INFO

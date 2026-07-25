@@ -3,15 +3,15 @@ import '../../models/models.dart';
 
 String normalizePhone(String phone) => PhoneValidation.normalize(phone);
 
-ShopType parseShopType(String value) {
+BusinessType parseBusinessType(String value) {
   final normalized = value.toUpperCase();
-  return ShopType.values.firstWhere(
+  return BusinessType.values.firstWhere(
     (t) => t.name.toUpperCase() == normalized,
-    orElse: () => ShopType.grocery,
+    orElse: () => BusinessType.grocery,
   );
 }
 
-String shopTypeToApi(ShopType type) => type.name.toUpperCase();
+String businessTypeToApi(BusinessType type) => type.name.toUpperCase();
 
 WorkerGender parseWorkerGender(String? value) {
   if (value == null) return WorkerGender.unspecified;
@@ -48,6 +48,15 @@ WorkerVehicle parseWorkerVehicle(String? value) {
 }
 
 String workerVehicleToApi(WorkerVehicle vehicle) => vehicle.name.toUpperCase();
+
+AadhaarVerificationStatus parseAadhaarStatus(String? value) {
+  return switch ((value ?? '').toUpperCase()) {
+    'SUBMITTED' => AadhaarVerificationStatus.submitted,
+    'VERIFIED' => AadhaarVerificationStatus.verified,
+    'REJECTED' => AadhaarVerificationStatus.rejected,
+    _ => AadhaarVerificationStatus.notSubmitted,
+  };
+}
 
 /// Parses API LocalTime (`20:00:00` / `20:00`) to minutes from midnight.
 int? parseLocalTimeMinutes(String? value) {
@@ -116,7 +125,7 @@ DateTime parseTimeOnDate(String date, String time) {
 
 WorkerProfile profileFromJson(Map<String, dynamic> json) {
   final categories = (json['preferredCategories'] as List<dynamic>? ?? [])
-      .map((e) => parseShopType(e as String))
+      .map((e) => parseBusinessType(e as String))
       .toList();
   return WorkerProfile(
     userId: json['userId'].toString(),
@@ -136,6 +145,11 @@ WorkerProfile profileFromJson(Map<String, dynamic> json) {
     latitude: (json['latitude'] as num?)?.toDouble(),
     longitude: (json['longitude'] as num?)?.toDouble(),
     locationLabel: json['locationLabel'] as String?,
+    profilePhotoUrl: json['profilePhotoUrl'] as String?,
+    hasAadhaar: json['hasAadhaar'] as bool? ?? false,
+    aadhaarVerificationStatus: parseAadhaarStatus(
+      json['aadhaarVerificationStatus'] as String?,
+    ),
   );
 }
 
@@ -144,8 +158,8 @@ JobCard jobCardFromJson(Map<String, dynamic> json) {
   return JobCard(
     id: json['id'].toString(),
     roleTitle: json['roleTitle'] as String,
-    shopName: json['shopName'] as String,
-    shopType: parseShopType(json['shopType'] as String),
+    businessName: json['businessName'] as String,
+    businessType: parseBusinessType(json['businessType'] as String),
     locality: json['locality'] as String? ?? '',
     shiftDate: parseDate(date),
     startTime: parseTimeOnDate(date, json['startTime'] as String),
@@ -167,8 +181,8 @@ JobDetail jobDetailFromJson(Map<String, dynamic> json) {
   return JobDetail(
     id: json['id'].toString(),
     roleTitle: json['roleTitle'] as String,
-    shopName: json['shopName'] as String,
-    shopType: parseShopType(json['shopType'] as String),
+    businessName: json['businessName'] as String,
+    businessType: parseBusinessType(json['businessType'] as String),
     locality: json['locality'] as String? ?? '',
     shiftDate: parseDate(date),
     startTime: parseTimeOnDate(date, json['startTime'] as String),
@@ -183,8 +197,8 @@ JobDetail jobDetailFromJson(Map<String, dynamic> json) {
     distanceKm: (json['distanceKm'] as num?)?.toDouble(),
     interested: json['interested'] as bool? ?? false,
     addressLine: json['addressLine'] as String? ?? '',
-    shopLatitude: (json['shopLatitude'] as num?)?.toDouble(),
-    shopLongitude: (json['shopLongitude'] as num?)?.toDouble(),
+    businessLatitude: (json['businessLatitude'] as num?)?.toDouble(),
+    businessLongitude: (json['businessLongitude'] as num?)?.toDouble(),
   );
 }
 
@@ -193,8 +207,8 @@ MyShift myShiftFromJson(Map<String, dynamic> json) {
   return MyShift(
     id: json['id'].toString(),
     roleTitle: json['roleTitle'] as String,
-    shopName: json['shopName'] as String,
-    shopType: parseShopType(json['shopType'] as String),
+    businessName: json['businessName'] as String,
+    businessType: parseBusinessType(json['businessType'] as String),
     locality: json['locality'] as String? ?? '',
     shiftDate: parseDate(date),
     startTime: parseTimeOnDate(date, json['startTime'] as String),
@@ -205,7 +219,7 @@ MyShift myShiftFromJson(Map<String, dynamic> json) {
     workerRelation: json['workerRelation'] as String? ?? 'INTERESTED',
     paymentStatus: json['paymentStatus'] as String? ?? 'PENDING',
     lateArrival: json['lateArrival'] as bool? ?? false,
-    shopRatingStars: json['shopRatingStars'] as int?,
+    businessRatingStars: json['businessRatingStars'] as int?,
     workerRatingStars: json['workerRatingStars'] as int?,
   );
 }

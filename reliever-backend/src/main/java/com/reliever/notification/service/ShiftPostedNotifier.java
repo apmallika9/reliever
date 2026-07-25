@@ -5,8 +5,8 @@ import com.reliever.notification.domain.WorkerDeviceToken;
 import com.reliever.notification.event.ShiftPostedEvent;
 import com.reliever.notification.fcm.FcmClient;
 import com.reliever.notification.repository.WorkerDeviceTokenRepository;
-import com.reliever.shop.domain.Shop;
-import com.reliever.shop.repository.ShopRepository;
+import com.reliever.business.domain.Business;
+import com.reliever.business.repository.BusinessRepository;
 import com.reliever.shift.domain.Shift;
 import com.reliever.shift.repository.ShiftRepository;
 import com.reliever.worker.domain.WorkerProfile;
@@ -29,20 +29,20 @@ public class ShiftPostedNotifier {
     private static final Logger log = LoggerFactory.getLogger(ShiftPostedNotifier.class);
 
     private final ShiftRepository shiftRepository;
-    private final ShopRepository shopRepository;
+    private final BusinessRepository businessRepository;
     private final WorkerProfileRepository workerProfileRepository;
     private final WorkerDeviceTokenRepository deviceTokenRepository;
     private final FcmClient fcmClient;
 
     public ShiftPostedNotifier(
             ShiftRepository shiftRepository,
-            ShopRepository shopRepository,
+            BusinessRepository businessRepository,
             WorkerProfileRepository workerProfileRepository,
             WorkerDeviceTokenRepository deviceTokenRepository,
             FcmClient fcmClient
     ) {
         this.shiftRepository = shiftRepository;
-        this.shopRepository = shopRepository;
+        this.businessRepository = businessRepository;
         this.workerProfileRepository = workerProfileRepository;
         this.deviceTokenRepository = deviceTokenRepository;
         this.fcmClient = fcmClient;
@@ -69,14 +69,14 @@ public class ShiftPostedNotifier {
         if (shift == null) {
             return;
         }
-        Shop shop = shopRepository.findById(shift.getShopId()).orElse(null);
-        if (shop == null) {
+        Business business = businessRepository.findById(shift.getBusinessId()).orElse(null);
+        if (business == null) {
             return;
         }
 
         List<WorkerProfile> workers = workerProfileRepository.findAll();
         List<UUID> matchedIds = workers.stream()
-                .filter(profile -> ShiftMatchCriteria.matchesForNotify(profile, shop, shift))
+                .filter(profile -> ShiftMatchCriteria.matchesForNotify(profile, business, shift))
                 .map(WorkerProfile::getUserId)
                 .toList();
         if (matchedIds.isEmpty()) {
@@ -93,11 +93,11 @@ public class ShiftPostedNotifier {
         }
 
         String title = shift.isUrgent() ? "Urgent shift near you" : "New shift near you";
-        String body = shop.getName() + " · " + shift.getRoleTitle()
+        String body = business.getName() + " · " + shift.getRoleTitle()
                 + " · ₹" + shift.getPayInr()
-                + (shop.getLocality() == null || shop.getLocality().isBlank()
+                + (business.getLocality() == null || business.getLocality().isBlank()
                 ? ""
-                : " · " + shop.getLocality());
+                : " · " + business.getLocality());
 
         fcmClient.sendToTokens(tokens, title, body, FcmClient.jobData(shiftId.toString()));
         log.info("Queued FCM for shift {} to {} token(s) ({} matched workers)",

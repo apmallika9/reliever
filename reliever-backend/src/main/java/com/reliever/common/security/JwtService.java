@@ -25,8 +25,16 @@ public class JwtService {
 
     public JwtService(RelieverProperties properties) {
         String secret = properties.security().jwt().secret();
-        if (secret == null || secret.length() < 32) {
-            throw new IllegalStateException("JWT secret must be at least 32 characters");
+        if (secret == null || secret.isBlank()) {
+            throw new IllegalStateException(
+                    "JWT secret is missing. Set RELIEVER_JWT_SECRET, or run with "
+                            + "SPRING_PROFILES_ACTIVE=dev (local default profile includes a dev-only secret)."
+            );
+        }
+        if (secret.length() < 32) {
+            throw new IllegalStateException(
+                    "JWT secret must be at least 32 characters (RELIEVER_JWT_SECRET)"
+            );
         }
         this.secretKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
         this.issuer = properties.security().jwt().issuer();

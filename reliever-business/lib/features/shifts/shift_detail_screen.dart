@@ -258,7 +258,7 @@ class _ShiftDetailScreenState extends State<ShiftDetailScreen> {
             ),
           ],
           const SizedBox(height: 20),
-          _DetailRow(label: 'Shop', value: shift.shop.name),
+          _DetailRow(label: 'Business', value: shift.business.name),
           _DetailRow(label: 'Date', value: dateLabel),
           _DetailRow(label: 'Time', value: timeLabel),
           _DetailRow(

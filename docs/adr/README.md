@@ -22,13 +22,14 @@ When reversing or replacing a decision, add a new ADR and mark the old one **Sup
 | [0007](./0007-matching-and-assignment-model.md) | Matching and assignment model (no bidding in v1) | Accepted |
 | [0008](./0008-rollout-phasing-strategy.md) | Rollout phasing strategy | Accepted |
 | [0009](./0009-backend-production-foundation.md) | Backend production-ready foundation | Accepted |
+| [0010](./0010-object-storage-s3-compatible.md) | Object storage for user uploads (S3-compatible) | Accepted |
 
 ## Proposed (not yet accepted)
 
 | Topic | Options | Notes |
 |-------|---------|--------|
 | Message broker | Kafka vs RabbitMQ | Pending ADR |
-| Maps provider | Google Maps vs Mapbox | Pending ADR |
+| Maps provider | Google Maps vs Mapbox | Pending ADR (Google in use; ADR optional) |
 | Payment provider | Razorpay / others (India) | Phase 2; pending ADR |
 | KYC / verification vendor | TBD | Phase 2; pending ADR |
 

@@ -45,8 +45,8 @@ public final class ShiftDtos {
 
     public record ShiftResponse(
             UUID id,
-            UUID shopId,
-            String shopName,
+            UUID businessId,
+            String businessName,
             String roleTitle,
             LocalDate shiftDate,
             LocalTime startTime,
@@ -67,7 +67,7 @@ public final class ShiftDtos {
             PaymentStatus paymentStatus,
             boolean lateArrival,
             Integer workerRatingStars,
-            Integer shopRatingStars
+            Integer businessRatingStars
     ) {
     }
 

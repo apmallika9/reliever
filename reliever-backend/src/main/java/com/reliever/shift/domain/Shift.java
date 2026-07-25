@@ -30,8 +30,8 @@ public class Shift extends AuditableEntity {
     @Id
     private UUID id;
 
-    @Column(name = "shop_id", nullable = false)
-    private UUID shopId;
+    @Column(name = "business_id", nullable = false)
+    private UUID businessId;
 
     @Column(name = "role_title", nullable = false, length = 120)
     private String roleTitle;
@@ -65,6 +65,11 @@ public class Shift extends AuditableEntity {
     @Column(name = "assigned_worker_id")
     private UUID assignedWorkerId;
 
+    /**
+     * Business-shown attendance codes. Stored plaintext so Business can display them;
+     * only the owning business (JWT OWNER) receives them in API responses. V1 accepts
+     * this trade-off for short-lived 6-digit codes — encrypt-at-rest is a follow-up.
+     */
     @Column(name = "start_otp", length = 6)
     private String startOtp;
 
@@ -96,14 +101,14 @@ public class Shift extends AuditableEntity {
     @Column(name = "worker_rating_stars")
     private Integer workerRatingStars;
 
-    @Column(name = "shop_rating_stars")
-    private Integer shopRatingStars;
+    @Column(name = "business_rating_stars")
+    private Integer businessRatingStars;
 
     protected Shift() {
     }
 
     public Shift(
-            UUID shopId,
+            UUID businessId,
             String roleTitle,
             LocalDate shiftDate,
             LocalTime startTime,
@@ -114,7 +119,7 @@ public class Shift extends AuditableEntity {
             boolean urgent
     ) {
         this.id = newId();
-        this.shopId = shopId;
+        this.businessId = businessId;
         this.roleTitle = roleTitle;
         this.shiftDate = shiftDate;
         this.startTime = startTime;
@@ -131,8 +136,8 @@ public class Shift extends AuditableEntity {
         return id;
     }
 
-    public UUID getShopId() {
-        return shopId;
+    public UUID getBusinessId() {
+        return businessId;
     }
 
     public String getRoleTitle() {
@@ -219,8 +224,8 @@ public class Shift extends AuditableEntity {
         return workerRatingStars;
     }
 
-    public Integer getShopRatingStars() {
-        return shopRatingStars;
+    public Integer getBusinessRatingStars() {
+        return businessRatingStars;
     }
 
     public void assignWorker(UUID workerId) {
@@ -236,7 +241,7 @@ public class Shift extends AuditableEntity {
         this.completedAt = null;
         this.lateArrival = false;
         this.workerRatingStars = null;
-        this.shopRatingStars = null;
+        this.businessRatingStars = null;
     }
 
     /** Backfill OTPs for shifts assigned before attendance codes existed. */
@@ -304,12 +309,12 @@ public class Shift extends AuditableEntity {
         this.workerRatingStars = stars;
     }
 
-    public void rateShop(int stars) {
+    public void rateBusiness(int stars) {
         requireCompleted();
-        if (shopRatingStars != null) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "ALREADY_RATED", "Shop already rated for this shift");
+        if (businessRatingStars != null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "ALREADY_RATED", "Business already rated for this shift");
         }
-        this.shopRatingStars = stars;
+        this.businessRatingStars = stars;
     }
 
     public void updateDetails(

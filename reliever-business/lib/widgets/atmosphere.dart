@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../core/theme/app_theme.dart';
 
-/// Soft daylight wash behind app screens (cool sky → warm shop light).
+/// Soft daylight wash behind app screens (cool sky → warm business light).
 class AppAtmosphere extends StatelessWidget {
   const AppAtmosphere({super.key, required this.child});
 
@@ -63,7 +63,7 @@ class AppAtmosphere extends StatelessWidget {
   }
 }
 
-/// Full-bleed painted shop-morning scene for the welcome hero.
+/// Full-bleed painted business-morning scene for the welcome hero.
 class ShopMorningBackdrop extends StatelessWidget {
   const ShopMorningBackdrop({super.key});
 

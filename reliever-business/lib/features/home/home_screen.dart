@@ -187,17 +187,26 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         .toList();
     final activeShifts = shifts
         .where(
-          (s) =>
-              s.status != ShiftStatus.completed &&
-              s.status != ShiftStatus.cancelled &&
-              !isOpenShiftExpired(s.status, s.startTime, now),
+          (s) => !isShiftClosedForOpenList(
+            s.status,
+            s.startTime,
+            s.endTime,
+            now,
+          ),
         )
         .toList();
     final pastShifts = shifts
         .where(
           (s) =>
               s.status == ShiftStatus.completed ||
-              s.status == ShiftStatus.cancelled,
+              s.status == ShiftStatus.cancelled ||
+              (isShiftClosedForOpenList(
+                    s.status,
+                    s.startTime,
+                    s.endTime,
+                    now,
+                  ) &&
+                  !isOpenShiftExpired(s.status, s.startTime, now)),
         )
         .toList();
     final actionShifts = activeShifts
@@ -221,7 +230,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             ),
             if (profile != null)
               Text(
-                profile.shop.name,
+                profile.business.name,
                 style: GoogleFonts.dmSans(
                   fontSize: 13,
                   color: AppColors.textSecondary,
@@ -520,7 +529,7 @@ class _ShopVicinityCard extends StatelessWidget {
     final arrivalMinutes = insights?.averageArrivalMinutes;
     final categoryCount = insights?.categoryWorkersAvailable ?? 0;
     final generalCount = insights?.generalWorkersAvailable ?? 0;
-    final categoryLabel = insights?.shopCategoryLabel ?? 'Worker';
+    final categoryLabel = insights?.businessCategoryLabel ?? 'Worker';
 
     return Container(
       width: double.infinity,
@@ -550,7 +559,7 @@ class _ShopVicinityCard extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Around your shop right now',
+                  'Around your business right now',
                   style: GoogleFonts.fraunces(
                     fontSize: 20,
                     fontWeight: FontWeight.w700,

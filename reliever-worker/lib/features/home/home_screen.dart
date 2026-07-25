@@ -72,7 +72,14 @@ class _HomeScreenState extends State<HomeScreen> {
   List<JobCard> get _openJobs {
     final now = DateTime.now();
     return appState.jobs
-        .where((j) => !isOpenShiftExpired(j.status, j.startTime, now))
+        .where(
+          (j) => !isShiftClosedForOpenList(
+            j.status,
+            j.startTime,
+            j.endTime,
+            now,
+          ),
+        )
         .toList();
   }
 
@@ -90,22 +97,35 @@ class _HomeScreenState extends State<HomeScreen> {
 
   List<MyShift> get _openMyShifts {
     final now = DateTime.now();
-    return appState.myShifts.where((shift) {
-      if (shift.status == ShiftStatus.completed ||
-          shift.status == ShiftStatus.cancelled) {
-        return false;
-      }
-      if (shift.workerRelation.toUpperCase() == 'INTERESTED' &&
-          isOpenShiftExpired(shift.status, shift.startTime, now)) {
-        return false;
-      }
-      return true;
-    }).toList();
+    return appState.myShifts
+        .where(
+          (shift) => !isShiftClosedForOpenList(
+            shift.status,
+            shift.startTime,
+            shift.endTime,
+            now,
+          ),
+        )
+        .toList();
   }
 
-  List<MyShift> get _completedMyShifts => appState.myShifts
-      .where((shift) => shift.status == ShiftStatus.completed)
-      .toList();
+  List<MyShift> get _completedMyShifts {
+    final now = DateTime.now();
+    return appState.myShifts
+        .where(
+          (shift) =>
+              shift.status == ShiftStatus.completed ||
+              (isShiftClosedForOpenList(
+                    shift.status,
+                    shift.startTime,
+                    shift.endTime,
+                    now,
+                  ) &&
+                  shift.status != ShiftStatus.cancelled &&
+                  !isOpenShiftExpired(shift.status, shift.startTime, now)),
+        )
+        .toList();
+  }
 
   int get _expectedEarningsToday {
     var best = 0;
@@ -488,7 +508,7 @@ class _MyShiftTile extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${shift.shopName} · $dateLabel',
+                      '${shift.businessName} · $dateLabel',
                       style: GoogleFonts.dmSans(
                         fontSize: 13,
                         fontWeight: FontWeight.w500,
@@ -815,7 +835,7 @@ class _EarnNowRowState extends State<_EarnNowRow> {
   @override
   Widget build(BuildContext context) {
     final job = widget.job;
-    final type = _shortShopType(job.shopType);
+    final type = _shortBusinessType(job.businessType);
     final distance = _formatDistance(job.distanceKm);
     final hours = shiftDurationHours(job.duration);
     final totalInr = (job.payInr * hours).round();
@@ -983,14 +1003,14 @@ class _EarnNowRowState extends State<_EarnNowRow> {
   }
 }
 
-String _shortShopType(ShopType type) => switch (type) {
-      ShopType.grocery => 'Grocery',
-      ShopType.pharmacy => 'Pharmacy',
-      ShopType.bakery => 'Bakery',
-      ShopType.restaurant => 'Restaurant',
-      ShopType.salon => 'Salon',
-      ShopType.retail => 'Retail',
-      ShopType.warehouse => 'Warehouse',
+String _shortBusinessType(BusinessType type) => switch (type) {
+      BusinessType.grocery => 'Grocery',
+      BusinessType.pharmacy => 'Pharmacy',
+      BusinessType.bakery => 'Bakery',
+      BusinessType.restaurant => 'Restaurant',
+      BusinessType.salon => 'Salon',
+      BusinessType.retail => 'Retail',
+      BusinessType.warehouse => 'Warehouse',
     };
 
 String? _formatDistance(double? km) {

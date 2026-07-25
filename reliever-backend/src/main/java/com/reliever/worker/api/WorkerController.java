@@ -1,14 +1,18 @@
 package com.reliever.worker.api;
 
-import com.reliever.common.domain.ShopType;
+import com.reliever.common.domain.BusinessType;
+import com.reliever.worker.dto.WorkerDtos.ConfirmUploadRequest;
 import com.reliever.worker.dto.WorkerDtos.JobCardResponse;
 import com.reliever.worker.dto.WorkerDtos.JobDetailResponse;
 import com.reliever.worker.dto.WorkerDtos.LiveAvailabilityResponse;
 import com.reliever.worker.dto.WorkerDtos.MyShiftResponse;
+import com.reliever.worker.dto.WorkerDtos.PresignUploadRequest;
+import com.reliever.worker.dto.WorkerDtos.PresignUploadResponse;
 import com.reliever.worker.dto.WorkerDtos.ProfileResponse;
-import com.reliever.worker.dto.WorkerDtos.RateShopRequest;
+import com.reliever.worker.dto.WorkerDtos.RateBusinessRequest;
 import com.reliever.worker.dto.WorkerDtos.UpsertProfileRequest;
 import com.reliever.worker.dto.WorkerDtos.VerifyOtpRequest;
+import com.reliever.worker.service.WorkerMediaService;
 import com.reliever.worker.service.WorkerService;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -29,9 +33,11 @@ import java.util.UUID;
 public class WorkerController {
 
     private final WorkerService workerService;
+    private final WorkerMediaService workerMediaService;
 
-    public WorkerController(WorkerService workerService) {
+    public WorkerController(WorkerService workerService, WorkerMediaService workerMediaService) {
         this.workerService = workerService;
+        this.workerMediaService = workerMediaService;
     }
 
     @GetMapping("/profile")
@@ -44,6 +50,35 @@ public class WorkerController {
         return workerService.upsertProfile(request);
     }
 
+    @PostMapping("/profile/photo/upload-url")
+    public PresignUploadResponse createProfilePhotoUploadUrl(
+            @Valid @RequestBody PresignUploadRequest request
+    ) {
+        return workerMediaService.createProfilePhotoUploadUrl(request);
+    }
+
+    @PostMapping("/profile/photo/confirm")
+    public ProfileResponse confirmProfilePhoto(@Valid @RequestBody ConfirmUploadRequest request) {
+        return workerMediaService.confirmProfilePhoto(request);
+    }
+
+    @DeleteMapping("/profile/photo")
+    public ProfileResponse deleteProfilePhoto() {
+        return workerMediaService.deleteProfilePhoto();
+    }
+
+    @PostMapping("/kyc/aadhaar/upload-url")
+    public PresignUploadResponse createAadhaarUploadUrl(
+            @Valid @RequestBody PresignUploadRequest request
+    ) {
+        return workerMediaService.createAadhaarUploadUrl(request);
+    }
+
+    @PostMapping("/kyc/aadhaar/confirm")
+    public ProfileResponse confirmAadhaar(@Valid @RequestBody ConfirmUploadRequest request) {
+        return workerMediaService.confirmAadhaar(request);
+    }
+
     @GetMapping("/live-availability")
     public LiveAvailabilityResponse getLiveAvailability() {
         return workerService.getLiveAvailability();
@@ -51,7 +86,7 @@ public class WorkerController {
 
     @GetMapping("/jobs")
     public List<JobCardResponse> listJobs(
-            @RequestParam(required = false) ShopType category,
+            @RequestParam(required = false) BusinessType category,
             @RequestParam(required = false) Integer maxDistanceKm,
             @RequestParam(required = false) Integer minPay,
             @RequestParam(required = false) Boolean urgentOnly
@@ -100,11 +135,11 @@ public class WorkerController {
         return workerService.verifyEndOtp(shiftId, request);
     }
 
-    @PostMapping("/shifts/{shiftId}/rate-shop")
-    public MyShiftResponse rateShop(
+    @PostMapping("/shifts/{shiftId}/rate-business")
+    public MyShiftResponse rateBusiness(
             @PathVariable UUID shiftId,
-            @Valid @RequestBody RateShopRequest request
+            @Valid @RequestBody RateBusinessRequest request
     ) {
-        return workerService.rateShop(shiftId, request);
+        return workerService.rateBusiness(shiftId, request);
     }
 }

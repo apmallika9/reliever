@@ -151,8 +151,8 @@ class ApiClient {
           statusCode: 403,
           code: error.code,
           message:
-              'Access denied — sign out and sign in again with your Business (shop owner) account. '
-              'Worker app sessions cannot update shop profiles.',
+              'Access denied — sign out and sign in again with your Business (business owner) account. '
+              'Worker app sessions cannot update business profiles.',
         );
       }
       return error;

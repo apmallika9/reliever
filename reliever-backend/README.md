@@ -23,10 +23,20 @@ Java / Spring Boot modular monolith for Reliever Business and Reliever Worker ap
 
 ```bash
 cd reliever-backend
-docker compose up -d          # optional if using local Postgres
-copy .env.example .env        # Windows — edit secrets; .env is loaded on startup
-.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=dev"
+docker compose up -d postgres redis   # deps only (optional if using local Postgres)
+copy .env.example .env                # Windows — edit secrets; .env is loaded on startup
+.\mvnw.cmd spring-boot:run            # defaults to `dev` profile if none set
 ```
+
+Or run the full stack in Docker (API + Postgres + Redis):
+
+```bash
+cd reliever-backend
+docker compose up --build
+```
+
+- Profile `docker` is used for the API container (Redis OTP store, hostnames `postgres` / `redis`).
+- Profile `prod` still requires explicit env: DB, Redis, JWT, and `RELIEVER_OTP_PROVIDER=MSG91|TWILIO`.
 
 For address autocomplete, set `RELIEVER_GOOGLE_MAPS_API_KEY` in `.env`, enable **Places API (New)** + billing in Google Cloud, and restart the backend.
 
@@ -42,6 +52,14 @@ $env:JAVA_HOME = "C:\Program Files\Eclipse Adoptium\jdk-21.0.11.10-hotspot"
 - Swagger: http://localhost:8080/swagger-ui.html
 - Health: http://localhost:8080/actuator/health
 
+### Profiles
+
+| Profile | When | Notes |
+|---------|------|-------|
+| `dev` (default) | Local `mvnw spring-boot:run` | In-memory OTP, weak JWT default, Redis autoconfig off |
+| `docker` | `docker compose up` API service | Postgres + Redis service hostnames |
+| `prod` | Real deploy | No secret defaults; Redis + real OTP provider required |
+| `test` | Maven tests | Testcontainers |
 ## MVP API (Business)
 
 | Method | Path | Auth | Description |
@@ -76,8 +94,32 @@ $env:JAVA_HOME = "C:\Program Files\Eclipse Adoptium\jdk-21.0.11.10-hotspot"
 - Security headers (CSP, HSTS, frame deny, XSS filter)
 - Secrets via environment variables — never commit `.env`
 - Production profile hides stack traces and error details
+- Swagger / OpenAPI disabled and blocked in `prod` (available in `dev` / `docker`)
+- DEV_UI never logs the raw OTP; prod refuses DEV_UI and `expose-in-response`
+- Shift attendance OTPs are short-lived shop-visible codes (plaintext in DB for display; owner-only API)
 
-**Dev OTP:** returned in the API response when `expose-in-response` is true (and shown in the Flutter UI). No demo users are seeded — create an account through the Business app.
+**OTP modes**
+
+| Mode | `RELIEVER_OTP_PROVIDER` | Behavior |
+|------|-------------------------|----------|
+| Dev (default) | `DEV_UI` | OTP returned in API (`devOtp`) and shown in Flutter — no SMS |
+| Real SMS (India) | `MSG91` | Sends via MSG91; set auth key + template id |
+| Real SMS | `TWILIO` | Sends via Twilio Messages API |
+
+Dev profile defaults: `DEV_UI` + `RELIEVER_OTP_EXPOSE_IN_RESPONSE=true`.  
+Prod profile requires `MSG91` or `TWILIO` and forces `expose-in-response=false` (startup fails otherwise).
+
+To try real SMS on your machine while using the `dev` profile:
+
+```env
+RELIEVER_OTP_PROVIDER=MSG91
+RELIEVER_OTP_EXPOSE_IN_RESPONSE=false
+RELIEVER_MSG91_AUTH_KEY=...
+RELIEVER_MSG91_TEMPLATE_ID=...
+RELIEVER_MSG91_SENDER_ID=RELVER
+```
+
+**Dev OTP:** with `DEV_UI`, the code is returned in the API response and shown in the Flutter UI. No demo users are seeded — create an account through the Business or Worker app.
 
 ## Project structure
 
@@ -105,5 +147,7 @@ See [STANDARDS.md](./STANDARDS.md) and [../docs/CODE_STANDARDS.md](../docs/CODE_
 
 ## Related docs
 
+- [Portable deploy guide](./DEPLOY.md) — Docker + env vars (any PaaS / VM)
 - [Architecture ADRs](../docs/adr/README.md)
 - [Business requirements](../requirements/reliever-business.md)
+- [Worker requirements](../requirements/reliever-worker.md)

@@ -1,6 +1,10 @@
 spring:
   application:
     name: reliever-backend
+  # Bare `spring-boot:run` / jar with no profile → local-friendly defaults.
+  # Override with SPRING_PROFILES_ACTIVE=prod|docker|test as needed.
+  profiles:
+    default: dev
   jackson:
     serialization:
       write-dates-as-timestamps: false
@@ -39,11 +43,13 @@ reliever:
       issuer: reliever-api
       access-token-ttl: PT1H
     otp:
-      provider: DEV_UI
+      # DEV_UI = show OTP on screen (local testing). MSG91 | TWILIO = real SMS.
+      provider: ${RELIEVER_OTP_PROVIDER:DEV_UI}
       store: ${RELIEVER_OTP_STORE:redis}
       ttl: PT5M
       max-attempts: 5
-      expose-in-response: false
+      # Only for DEV_UI testing — never enable with real SMS in production.
+      expose-in-response: ${RELIEVER_OTP_EXPOSE_IN_RESPONSE:false}
       twilio:
         account-sid: ${RELIEVER_TWILIO_ACCOUNT_SID:}
         auth-token: ${RELIEVER_TWILIO_AUTH_TOKEN:}
@@ -60,9 +66,25 @@ reliever:
     max-age: 3600
   google-maps:
     api-key: ${RELIEVER_GOOGLE_MAPS_API_KEY:}
+    # Comma-separated ISO country codes for Places Autocomplete (default: India).
+    region-codes: ${RELIEVER_GOOGLE_MAPS_REGION_CODES:in}
+    language-code: ${RELIEVER_GOOGLE_MAPS_LANGUAGE_CODE:en}
+    # Override for mocks / private gateways (defaults = Google public APIs).
+    places-base-url: ${RELIEVER_GOOGLE_PLACES_BASE_URL:https://places.googleapis.com}
+    geocoding-base-url: ${RELIEVER_GOOGLE_GEOCODING_BASE_URL:https://maps.googleapis.com}
   fcm:
     credentials-path: ${RELIEVER_FCM_CREDENTIALS_PATH:}
     credentials-json: ${RELIEVER_FCM_CREDENTIALS_JSON:}
+  # S3-compatible object storage (R2 / S3 / MinIO). Optional until uploads ship.
+  # Leave unset locally → NoOpObjectStorage (app still boots).
+  storage:
+    endpoint: ${RELIEVER_STORAGE_ENDPOINT:}
+    region: ${RELIEVER_STORAGE_REGION:auto}
+    bucket: ${RELIEVER_STORAGE_BUCKET:}
+    access-key: ${RELIEVER_STORAGE_ACCESS_KEY:}
+    secret-key: ${RELIEVER_STORAGE_SECRET_KEY:}
+    # Empty = auto (true when endpoint is set, else false for AWS S3).
+    path-style-access: ${RELIEVER_STORAGE_PATH_STYLE_ACCESS:}
 
 springdoc:
   api-docs:

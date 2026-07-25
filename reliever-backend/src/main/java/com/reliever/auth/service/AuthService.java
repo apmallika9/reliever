@@ -15,7 +15,7 @@ import com.reliever.common.exception.ApiException;
 import com.reliever.common.security.AuthenticatedUser;
 import com.reliever.common.security.JwtService;
 import com.reliever.config.RelieverProperties;
-import com.reliever.shop.repository.ShopRepository;
+import com.reliever.business.repository.BusinessRepository;
 import com.reliever.worker.repository.WorkerProfileRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -35,7 +35,7 @@ public class AuthService {
     private static final String OTP_ATTEMPTS_PREFIX = "otp-attempts:";
 
     private final UserRepository userRepository;
-    private final ShopRepository shopRepository;
+    private final BusinessRepository businessRepository;
     private final WorkerProfileRepository workerProfileRepository;
     private final OtpStore otpStore;
     private final OtpDeliveryService otpDeliveryService;
@@ -45,7 +45,7 @@ public class AuthService {
 
     public AuthService(
             UserRepository userRepository,
-            ShopRepository shopRepository,
+            BusinessRepository businessRepository,
             WorkerProfileRepository workerProfileRepository,
             OtpStore otpStore,
             OtpDeliveryService otpDeliveryService,
@@ -53,7 +53,7 @@ public class AuthService {
             RelieverProperties properties
     ) {
         this.userRepository = userRepository;
-        this.shopRepository = shopRepository;
+        this.businessRepository = businessRepository;
         this.workerProfileRepository = workerProfileRepository;
         this.otpStore = otpStore;
         this.otpDeliveryService = otpDeliveryService;
@@ -146,7 +146,7 @@ public class AuthService {
         AuthenticatedUser principal = new AuthenticatedUser(user.getId(), user.getPhone(), user.getRole());
         String token = jwtService.generateAccessToken(principal);
         boolean onboardingComplete = switch (user.getRole()) {
-            case OWNER -> shopRepository.existsByOwnerId(user.getId());
+            case OWNER -> businessRepository.existsByOwnerId(user.getId());
             case WORKER -> workerProfileRepository.existsByUserId(user.getId());
         };
 

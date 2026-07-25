@@ -18,9 +18,9 @@ enum WorkerSkill {
   const WorkerSkill(this.label);
   final String label;
 
-  ShopType? get shopType => switch (this) {
-        WorkerSkill.pharmacy => ShopType.pharmacy,
-        WorkerSkill.grocery => ShopType.grocery,
+  BusinessType? get businessType => switch (this) {
+        WorkerSkill.pharmacy => BusinessType.pharmacy,
+        WorkerSkill.grocery => BusinessType.grocery,
         _ => null,
       };
 }
@@ -46,10 +46,10 @@ String encodeWorkerSkills(Iterable<WorkerSkill> skills) {
   return skills.map((s) => s.label).join(', ');
 }
 
-List<ShopType> preferredCategoriesFromSkills(Iterable<WorkerSkill> skills) {
-  final types = <ShopType>{};
+List<BusinessType> preferredCategoriesFromSkills(Iterable<WorkerSkill> skills) {
+  final types = <BusinessType>{};
   for (final skill in skills) {
-    final type = skill.shopType;
+    final type = skill.businessType;
     if (type != null) types.add(type);
   }
   return types.toList();

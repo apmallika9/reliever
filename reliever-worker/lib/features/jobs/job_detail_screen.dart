@@ -250,7 +250,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
         ),
         const SizedBox(height: 8),
         Text(
-          '${job.shopName} · ${job.shopType.label}',
+          '${job.businessName} · ${job.businessType.label}',
           style: const TextStyle(
             color: AppColors.textSecondary,
             fontSize: 15,
