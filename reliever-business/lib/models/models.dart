@@ -20,17 +20,52 @@ enum GenderPreference {
   final String label;
 }
 
+enum ExperienceRequired {
+  none('No experience'),
+  onePlus('1+ years'),
+  twoPlus('2+ years'),
+  fivePlus('5+ years');
+
+  const ExperienceRequired(this.label);
+  final String label;
+
+  static ExperienceRequired fromStored(String? value) {
+    if (value == null || value.isEmpty) {
+      return ExperienceRequired.none;
+    }
+    for (final option in ExperienceRequired.values) {
+      if (option.label == value) {
+        return option;
+      }
+    }
+    final normalized = value.trim().toLowerCase();
+    return switch (normalized) {
+      '1' || '1 year' || '1 years' => ExperienceRequired.onePlus,
+      '2' || '2 year' || '2 years' => ExperienceRequired.twoPlus,
+      '5' || '5 year' || '5 years' => ExperienceRequired.fivePlus,
+      '0' || 'none' || 'no experience' => ExperienceRequired.none,
+      _ => ExperienceRequired.none,
+    };
+  }
+}
+
 enum ShiftStatus {
-  posted('Posted'),
-  matching('Matching'),
-  assigned('Assigned'),
-  enRoute('En route'),
-  checkedIn('Checked in'),
+  posted('Open'),
+  matching('Finding nearby workers…'),
+  assigned('Worker assigned'),
+  enRoute('Worker en route'),
+  checkedIn('Worker checked in'),
   completed('Completed'),
   cancelled('Cancelled');
 
   const ShiftStatus(this.label);
   final String label;
+
+  /// Shorter label for compact status chips.
+  String get chipLabel => switch (this) {
+        ShiftStatus.matching => 'Finding workers…',
+        _ => label,
+      };
 }
 
 class Shop {
@@ -60,6 +95,8 @@ class WorkerCandidate {
     required this.distanceKm,
     required this.isVerified,
     required this.hasAccepted,
+    this.badges = const [],
+    this.reliabilityScore = 0,
   });
 
   final String id;
@@ -69,6 +106,8 @@ class WorkerCandidate {
   final double distanceKm;
   final bool isVerified;
   final bool hasAccepted;
+  final List<String> badges;
+  final int reliabilityScore;
 }
 
 class Shift {
@@ -87,6 +126,15 @@ class Shift {
     this.assignedWorkerName,
     this.candidates = const [],
     this.interestedWorkerCount = 0,
+    this.nearbyWorkerCount,
+    this.expectedMatchMinutes,
+    this.estimatedArrivalMinutes,
+    this.startOtp,
+    this.endOtp,
+    this.paymentStatus = 'PENDING',
+    this.lateArrival = false,
+    this.workerRatingStars,
+    this.shopRatingStars,
   });
 
   final String id;
@@ -103,14 +151,37 @@ class Shift {
   final String? assignedWorkerName;
   final List<WorkerCandidate> candidates;
   final int interestedWorkerCount;
+  final int? nearbyWorkerCount;
+  final int? expectedMatchMinutes;
+  final int? estimatedArrivalMinutes;
+  final String? startOtp;
+  final String? endOtp;
+  final String paymentStatus;
+  final bool lateArrival;
+  final int? workerRatingStars;
+  final int? shopRatingStars;
 
   Duration get duration => endTime.difference(startTime);
+
+  int get totalPayInr {
+    if (duration.isNegative) return 0;
+    return (payInr * duration.inMinutes / 60).round();
+  }
 
   Shift copyWith({
     ShiftStatus? status,
     String? assignedWorkerName,
     List<WorkerCandidate>? candidates,
     int? interestedWorkerCount,
+    int? nearbyWorkerCount,
+    int? expectedMatchMinutes,
+    int? estimatedArrivalMinutes,
+    String? startOtp,
+    String? endOtp,
+    String? paymentStatus,
+    bool? lateArrival,
+    int? workerRatingStars,
+    int? shopRatingStars,
   }) {
     return Shift(
       id: id,
@@ -127,6 +198,16 @@ class Shift {
       assignedWorkerName: assignedWorkerName ?? this.assignedWorkerName,
       candidates: candidates ?? this.candidates,
       interestedWorkerCount: interestedWorkerCount ?? this.interestedWorkerCount,
+      nearbyWorkerCount: nearbyWorkerCount ?? this.nearbyWorkerCount,
+      expectedMatchMinutes: expectedMatchMinutes ?? this.expectedMatchMinutes,
+      estimatedArrivalMinutes:
+          estimatedArrivalMinutes ?? this.estimatedArrivalMinutes,
+      startOtp: startOtp ?? this.startOtp,
+      endOtp: endOtp ?? this.endOtp,
+      paymentStatus: paymentStatus ?? this.paymentStatus,
+      lateArrival: lateArrival ?? this.lateArrival,
+      workerRatingStars: workerRatingStars ?? this.workerRatingStars,
+      shopRatingStars: shopRatingStars ?? this.shopRatingStars,
     );
   }
 }
@@ -141,4 +222,58 @@ class BusinessProfile {
   final String ownerName;
   final String phone;
   final Shop shop;
+}
+
+class MatchingInsights {
+  const MatchingInsights({
+    this.estimatedArrivalMinutes,
+    this.arrivalShiftRole,
+    this.arrivalShiftId,
+    this.nearbyWorkerCount = 0,
+    this.likelyMatchMinutes,
+    this.matchShiftRole,
+    this.matchShiftId,
+    this.verifiedWorkersOnline = 0,
+    this.averageResponseMinutes,
+    this.averageArrivalMinutes,
+    this.categoryWorkersAvailable = 0,
+    this.generalWorkersAvailable = 0,
+    this.shopCategoryLabel = 'Worker',
+  });
+
+  final int? estimatedArrivalMinutes;
+  final String? arrivalShiftRole;
+  final String? arrivalShiftId;
+  final int nearbyWorkerCount;
+  final int? likelyMatchMinutes;
+  final String? matchShiftRole;
+  final String? matchShiftId;
+  final int verifiedWorkersOnline;
+  final int? averageResponseMinutes;
+  final int? averageArrivalMinutes;
+  final int categoryWorkersAvailable;
+  final int generalWorkersAvailable;
+  final String shopCategoryLabel;
+}
+
+class SearchProgress {
+  const SearchProgress({
+    required this.shiftId,
+    required this.roleTitle,
+    required this.status,
+    this.isUrgent = false,
+    this.workersNotified = 0,
+    this.workersViewed = 0,
+    this.workersAccepted = 0,
+    this.searching = true,
+  });
+
+  final String shiftId;
+  final String roleTitle;
+  final ShiftStatus status;
+  final bool isUrgent;
+  final int workersNotified;
+  final int workersViewed;
+  final int workersAccepted;
+  final bool searching;
 }

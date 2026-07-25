@@ -9,6 +9,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 import java.math.BigDecimal;
+import java.time.LocalTime;
 import java.util.UUID;
 
 @Entity
@@ -32,6 +33,13 @@ public class WorkerProfile extends AuditableEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "availability_status", nullable = false, length = 20)
     private AvailabilityStatus availabilityStatus;
+
+    @Column(name = "available_until")
+    private LocalTime availableUntil;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private WorkerVehicle vehicle;
 
     @Column(name = "rating_avg", nullable = false, precision = 3, scale = 2)
     private BigDecimal ratingAvg;
@@ -59,6 +67,8 @@ public class WorkerProfile extends AuditableEntity {
         this.completedShifts = 0;
         this.workRadiusKm = 5;
         this.gender = WorkerGender.UNSPECIFIED;
+        this.vehicle = WorkerVehicle.BIKE;
+        this.availableUntil = LocalTime.of(20, 0);
     }
 
     public UUID getUserId() {
@@ -79,6 +89,14 @@ public class WorkerProfile extends AuditableEntity {
 
     public AvailabilityStatus getAvailabilityStatus() {
         return availabilityStatus;
+    }
+
+    public LocalTime getAvailableUntil() {
+        return availableUntil;
+    }
+
+    public WorkerVehicle getVehicle() {
+        return vehicle;
     }
 
     public BigDecimal getRatingAvg() {
@@ -109,11 +127,20 @@ public class WorkerProfile extends AuditableEntity {
         this.completedShifts++;
     }
 
+    public void applyEmployerRating(int stars) {
+        double old = ratingAvg == null ? 0 : ratingAvg.doubleValue();
+        int n = Math.max(1, completedShifts);
+        double next = old <= 0 ? stars : ((old * (n - 1)) + stars) / n;
+        this.ratingAvg = BigDecimal.valueOf(next).setScale(2, java.math.RoundingMode.HALF_UP);
+    }
+
     public void updateProfile(
             String skills,
             String preferredCategories,
             WorkerGender gender,
             AvailabilityStatus availabilityStatus,
+            LocalTime availableUntil,
+            WorkerVehicle vehicle,
             Double latitude,
             Double longitude,
             String locationLabel,
@@ -125,6 +152,8 @@ public class WorkerProfile extends AuditableEntity {
         this.availabilityStatus = availabilityStatus == null
                 ? AvailabilityStatus.UNAVAILABLE
                 : availabilityStatus;
+        this.availableUntil = availableUntil;
+        this.vehicle = vehicle == null ? WorkerVehicle.BIKE : vehicle;
         this.latitude = latitude;
         this.longitude = longitude;
         this.locationLabel = locationLabel == null || locationLabel.isBlank()

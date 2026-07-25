@@ -28,6 +28,7 @@ class AppState extends ChangeNotifier {
   WorkerProfile? _profile;
   List<JobCard> _jobs = [];
   List<MyShift> _myShifts = [];
+  LiveAvailability? _liveAvailability;
   JobFilters _filters = const JobFilters();
   String? _phone;
   String? _pendingFullName;
@@ -39,6 +40,7 @@ class AppState extends ChangeNotifier {
   WorkerProfile? get profile => _profile;
   List<JobCard> get jobs => List.unmodifiable(_jobs);
   List<MyShift> get myShifts => List.unmodifiable(_myShifts);
+  LiveAvailability? get liveAvailability => _liveAvailability;
   JobFilters get filters => _filters;
   String? get phone => _phone;
   String? get pendingFullName => _pendingFullName;
@@ -84,6 +86,7 @@ class AppState extends ChangeNotifier {
             await Future.wait([
               refreshJobs(),
               refreshMyShifts(),
+              refreshLiveAvailability(),
               loadProfile(),
             ]);
             await _push.syncTokenIfAuthenticated();
@@ -155,6 +158,7 @@ class AppState extends ChangeNotifier {
     _pendingFullName = null;
     _jobs = [];
     _myShifts = [];
+    _liveAvailability = null;
     _filters = const JobFilters();
   }
 
@@ -165,6 +169,8 @@ class AppState extends ChangeNotifier {
     required WorkerGender gender,
     required AvailabilityStatus availabilityStatus,
     required int workRadiusKm,
+    int? availableUntilMinutes,
+    WorkerVehicle vehicle = WorkerVehicle.bike,
     double? latitude,
     double? longitude,
     String? locationLabel,
@@ -178,6 +184,8 @@ class AppState extends ChangeNotifier {
         gender: gender,
         availabilityStatus: availabilityStatus,
         workRadiusKm: workRadiusKm,
+        availableUntilMinutes: availableUntilMinutes ?? (20 * 60),
+        vehicle: vehicle,
         latitude: latitude,
         longitude: longitude,
         locationLabel: locationLabel,
@@ -211,6 +219,8 @@ class AppState extends ChangeNotifier {
     required WorkerGender gender,
     required AvailabilityStatus availabilityStatus,
     required int workRadiusKm,
+    int? availableUntilMinutes,
+    WorkerVehicle? vehicle,
     double? latitude,
     double? longitude,
     String? locationLabel,
@@ -225,6 +235,9 @@ class AppState extends ChangeNotifier {
         gender: gender,
         availabilityStatus: availabilityStatus,
         workRadiusKm: workRadiusKm,
+        availableUntilMinutes:
+            availableUntilMinutes ?? _profile?.availableUntilMinutes,
+        vehicle: vehicle ?? _profile?.vehicle ?? WorkerVehicle.bike,
         latitude: latitude ?? _profile?.latitude,
         longitude: longitude ?? _profile?.longitude,
         locationLabel: locationLabel ?? _profile?.locationLabel,
@@ -260,6 +273,50 @@ class AppState extends ChangeNotifier {
       notifyListeners();
     } catch (_) {
       // My Shifts screen can retry.
+    }
+  }
+
+  Future<MyShift> markEnRoute(String shiftId) async {
+    final updated = await _workerRepository.markEnRoute(shiftId);
+    _upsertMyShift(updated);
+    return updated;
+  }
+
+  Future<MyShift> verifyStartOtp(String shiftId, String otp) async {
+    final updated = await _workerRepository.verifyStartOtp(shiftId, otp);
+    _upsertMyShift(updated);
+    return updated;
+  }
+
+  Future<MyShift> verifyEndOtp(String shiftId, String otp) async {
+    final updated = await _workerRepository.verifyEndOtp(shiftId, otp);
+    _upsertMyShift(updated);
+    await loadProfile();
+    return updated;
+  }
+
+  Future<MyShift> rateShop(String shiftId, int stars) async {
+    final updated = await _workerRepository.rateShop(shiftId, stars);
+    _upsertMyShift(updated);
+    return updated;
+  }
+
+  void _upsertMyShift(MyShift shift) {
+    final index = _myShifts.indexWhere((s) => s.id == shift.id);
+    if (index >= 0) {
+      _myShifts = [..._myShifts]..[index] = shift;
+    } else {
+      _myShifts = [shift, ..._myShifts];
+    }
+    notifyListeners();
+  }
+
+  Future<void> refreshLiveAvailability() async {
+    try {
+      _liveAvailability = await _workerRepository.getLiveAvailability();
+      notifyListeners();
+    } catch (_) {
+      // Home can fall back to job-list heuristics.
     }
   }
 

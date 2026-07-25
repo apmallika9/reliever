@@ -69,10 +69,11 @@ class ShiftRepository {
     return shiftFromJson(json);
   }
 
-  Future<Shift> completeShift(String shiftId) async {
+  Future<Shift> rateWorker(String shiftId, int stars) async {
     final json = await _apiClient.post(
-      '/business/shifts/$shiftId/complete',
+      '/business/shifts/$shiftId/rate-worker',
       authenticated: true,
+      body: {'stars': stars},
     );
     return shiftFromJson(json);
   }
@@ -110,5 +111,21 @@ class ShiftRepository {
       '/business/shifts/$shiftId',
       authenticated: true,
     );
+  }
+
+  Future<MatchingInsights> getMatchingInsights() async {
+    final json = await _apiClient.get(
+      '/business/matching-insights',
+      authenticated: true,
+    );
+    return matchingInsightsFromJson(json);
+  }
+
+  Future<SearchProgress> getSearchProgress(String shiftId) async {
+    final json = await _apiClient.get(
+      '/business/shifts/$shiftId/search-progress',
+      authenticated: true,
+    );
+    return searchProgressFromJson(json);
   }
 }

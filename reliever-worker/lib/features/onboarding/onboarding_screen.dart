@@ -12,8 +12,9 @@ import '../../core/theme/app_theme.dart';
 import '../../data/repositories/places_repository.dart';
 import '../../models/models.dart';
 import '../../widgets/place_search_field.dart';
+import '../../widgets/skills_checklist.dart';
 
-/// Profile wizard: skills/categories → gender → availability + radius.
+/// Profile wizard: name + capabilities → gender → availability + radius.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
 
@@ -24,12 +25,13 @@ class OnboardingScreen extends StatefulWidget {
 class _OnboardingScreenState extends State<OnboardingScreen> {
   int _step = 0;
   final _nameController = TextEditingController();
-  final _skillsController = TextEditingController();
   final _locationSearchController = TextEditingController();
-  final Set<ShopType> _categories = {};
+  final Set<WorkerSkill> _skills = {};
   WorkerGender _gender = WorkerGender.unspecified;
   AvailabilityStatus _availability = AvailabilityStatus.available;
   double _radiusKm = 5;
+  TimeOfDay _availableUntil = const TimeOfDay(hour: 20, minute: 0);
+  WorkerVehicle _vehicle = WorkerVehicle.bike;
   bool _isSubmitting = false;
   bool _locating = false;
   double? _latitude;
@@ -45,7 +47,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   @override
   void dispose() {
     _nameController.dispose();
-    _skillsController.dispose();
     _locationSearchController.dispose();
     super.dispose();
   }
@@ -63,7 +64,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   String get _stepTitle => switch (_step) {
-        0 => 'Skills & categories',
+        0 => 'What can you do?',
         1 => 'Gender',
         _ => 'Availability',
       };
@@ -108,17 +109,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         );
         return;
       }
-      if (_skillsController.text.trim().isEmpty) {
+      if (_skills.isEmpty) {
         showApiError(
           context,
-          ApiException.network('Please enter your skills'),
-        );
-        return;
-      }
-      if (_categories.isEmpty) {
-        showApiError(
-          context,
-          ApiException.network('Select at least one shop category'),
+          ApiException.network('Pick at least one thing you can do'),
         );
         return;
       }
@@ -154,11 +148,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     try {
       await appState.completeOnboarding(
         fullName: fullName,
-        skills: _skillsController.text.trim(),
-        preferredCategories: _categories.toList(),
+        skills: encodeWorkerSkills(_skills),
+        preferredCategories: preferredCategoriesFromSkills(_skills),
         gender: _gender,
         availabilityStatus: _availability,
         workRadiusKm: _radiusKm.round(),
+        availableUntilMinutes:
+            _availableUntil.hour * 60 + _availableUntil.minute,
+        vehicle: _vehicle,
         latitude: _latitude,
         longitude: _longitude,
         locationLabel: _locationLabelForSave(),
@@ -246,16 +243,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'What can you do?',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Add your name, skills, and shop types you prefer.',
-              style: TextStyle(color: AppColors.textSecondary),
-            ),
-            const SizedBox(height: 24),
             TextField(
               controller: _nameController,
               textCapitalization: TextCapitalization.words,
@@ -264,44 +251,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 prefixIcon: Icon(Icons.person_outline),
               ),
             ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _skillsController,
-              maxLines: 2,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Skills',
-                hintText: 'e.g. cashier, stocking, food service',
-                prefixIcon: Icon(Icons.handyman_outlined),
-              ),
-            ),
-            const SizedBox(height: 20),
-            const Text(
-              'Preferred categories',
-              style: TextStyle(fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: ShopType.values.map((type) {
-                final selected = _categories.contains(type);
-                return FilterChip(
-                  label: Text(type.label),
-                  selected: selected,
-                  selectedColor: AppColors.accent.withValues(alpha: 0.18),
-                  checkmarkColor: AppColors.accent,
-                  onSelected: (value) {
-                    setState(() {
-                      if (value) {
-                        _categories.add(type);
-                      } else {
-                        _categories.remove(type);
-                      }
-                    });
-                  },
-                );
-              }).toList(),
+            const SizedBox(height: 24),
+            SkillsChecklist(
+              selected: _skills,
+              onChanged: (next) => setState(() {
+                _skills
+                  ..clear()
+                  ..addAll(next);
+              }),
             ),
           ],
         );
@@ -364,9 +321,38 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 if (value != null) setState(() => _availability = value);
               },
             ),
+            const SizedBox(height: 16),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.schedule_outlined),
+              title: const Text('Available until'),
+              subtitle: Text(_availableUntil.format(context)),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () async {
+                final picked = await showTimePicker(
+                  context: context,
+                  initialTime: _availableUntil,
+                );
+                if (picked != null) setState(() => _availableUntil = picked);
+              },
+            ),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<WorkerVehicle>(
+              initialValue: _vehicle,
+              decoration: const InputDecoration(
+                labelText: 'Vehicle',
+                prefixIcon: Icon(Icons.two_wheeler_outlined),
+              ),
+              items: WorkerVehicle.values
+                  .map((v) => DropdownMenuItem(value: v, child: Text(v.label)))
+                  .toList(),
+              onChanged: (value) {
+                if (value != null) setState(() => _vehicle = value);
+              },
+            ),
             const SizedBox(height: 24),
             Text(
-              'Work radius: ${_radiusKm.round()} km',
+              'Can travel: ${_radiusKm.round()} km',
               style: const TextStyle(fontWeight: FontWeight.w600),
             ),
             Slider(

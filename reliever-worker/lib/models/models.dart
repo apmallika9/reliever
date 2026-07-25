@@ -30,6 +30,17 @@ enum AvailabilityStatus {
   final String label;
 }
 
+enum WorkerVehicle {
+  bike('Bike'),
+  scooter('Scooter'),
+  car('Car'),
+  walk('Walk'),
+  none('None');
+
+  const WorkerVehicle(this.label);
+  final String label;
+}
+
 enum ShiftStatus {
   posted('Posted'),
   matching('Matching'),
@@ -64,6 +75,8 @@ class WorkerProfile {
     required this.ratingAvg,
     required this.completedShifts,
     required this.workRadiusKm,
+    this.availableUntilMinutes,
+    this.vehicle = WorkerVehicle.bike,
     this.latitude,
     this.longitude,
     this.locationLabel,
@@ -79,6 +92,9 @@ class WorkerProfile {
   final double ratingAvg;
   final int completedShifts;
   final int workRadiusKm;
+  /// Minutes from midnight, local; null if not set.
+  final int? availableUntilMinutes;
+  final WorkerVehicle vehicle;
   final double? latitude;
   final double? longitude;
   final String? locationLabel;
@@ -163,6 +179,10 @@ class MyShift {
     required this.urgent,
     required this.status,
     required this.workerRelation,
+    this.paymentStatus = 'PENDING',
+    this.lateArrival = false,
+    this.shopRatingStars,
+    this.workerRatingStars,
   });
 
   final String id;
@@ -177,6 +197,17 @@ class MyShift {
   final bool urgent;
   final ShiftStatus status;
   final String workerRelation;
+  final String paymentStatus;
+  final bool lateArrival;
+  final int? shopRatingStars;
+  final int? workerRatingStars;
+
+  bool get isActiveAssignment =>
+      workerRelation.toUpperCase() == 'ASSIGNED' &&
+      (status == ShiftStatus.assigned ||
+          status == ShiftStatus.enRoute ||
+          status == ShiftStatus.checkedIn ||
+          (status == ShiftStatus.completed && shopRatingStars == null));
 }
 
 class JobFilters {
@@ -209,4 +240,16 @@ class JobFilters {
       urgentOnly: urgentOnly ?? this.urgentOnly,
     );
   }
+}
+
+class LiveAvailability {
+  const LiveAvailability({
+    required this.businessesSearching,
+    required this.matchingYourSkills,
+    required this.estimatedNextJobMinutes,
+  });
+
+  final int businessesSearching;
+  final int matchingYourSkills;
+  final int estimatedNextJobMinutes;
 }

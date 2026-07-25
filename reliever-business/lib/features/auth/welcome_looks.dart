@@ -86,7 +86,7 @@ class WelcomeLookBody extends StatelessWidget {
                 FadeSlideIn(
                   delay: const Duration(milliseconds: 80),
                   child: Text(
-                    'Find a reliable staff',
+                    'Find a Worker in 30 minutes',
                     style: GoogleFonts.dmSans(
                       fontSize: 17,
                       fontWeight: FontWeight.w500,

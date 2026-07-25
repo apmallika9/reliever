@@ -4,16 +4,16 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../core/theme/app_theme.dart';
 import '../../widgets/fade_slide_in.dart';
 
-/// Abstract navy→teal brand field (worker accent).
+/// Same navy→sky brand field as Business; worker-specific copy.
 class WelcomeLookBody extends StatelessWidget {
   const WelcomeLookBody({
     super.key,
     required this.onSignIn,
-    required this.onCreateAccount,
+    required this.onGetStarted,
   });
 
   final VoidCallback onSignIn;
-  final VoidCallback onCreateAccount;
+  final VoidCallback onGetStarted;
 
   @override
   Widget build(BuildContext context) {
@@ -28,7 +28,7 @@ class WelcomeLookBody extends StatelessWidget {
               colors: [
                 Color(0xFF073A6B),
                 AppColors.primary,
-                Color(0xFF0D9488),
+                Color(0xFF3D8FD1),
                 Color(0xFFD6E8F6),
               ],
               stops: [0.0, 0.35, 0.7, 1.0],
@@ -86,7 +86,7 @@ class WelcomeLookBody extends StatelessWidget {
                 FadeSlideIn(
                   delay: const Duration(milliseconds: 80),
                   child: Text(
-                    'Find nearby shifts that fit you',
+                    'Earn near you in minutes',
                     style: GoogleFonts.dmSans(
                       fontSize: 17,
                       fontWeight: FontWeight.w500,
@@ -95,32 +95,62 @@ class WelcomeLookBody extends StatelessWidget {
                     ),
                   ),
                 ),
+                const SizedBox(height: 28),
+                FadeSlideIn(
+                  delay: const Duration(milliseconds: 120),
+                  child: Text(
+                    'Shops near you need cover in ~30 minutes.',
+                    style: GoogleFonts.dmSans(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white.withValues(alpha: 0.88),
+                      height: 1.4,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                FadeSlideIn(
+                  delay: const Duration(milliseconds: 140),
+                  child: Text(
+                    'Accept shifts you want — the shop picks who arrives. '
+                    'Get paid when the shift ends.',
+                    style: GoogleFonts.dmSans(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                      color: Colors.white.withValues(alpha: 0.78),
+                      height: 1.45,
+                    ),
+                  ),
+                ),
                 const Spacer(flex: 3),
                 FadeSlideIn(
-                  delay: const Duration(milliseconds: 160),
+                  delay: const Duration(milliseconds: 200),
                   child: Column(
                     children: [
                       SizedBox(
                         width: double.infinity,
                         child: FilledButton(
-                          onPressed: onSignIn,
+                          onPressed: onGetStarted,
                           style: FilledButton.styleFrom(
                             backgroundColor: Colors.white,
                             foregroundColor: AppColors.primaryDark,
                           ),
-                          child: const Text('Sign in'),
+                          child: const Text('Get started'),
                         ),
                       ),
                       const SizedBox(height: 12),
                       SizedBox(
                         width: double.infinity,
                         child: OutlinedButton(
-                          onPressed: onCreateAccount,
+                          onPressed: onSignIn,
                           style: OutlinedButton.styleFrom(
                             foregroundColor: Colors.white,
-                            side: const BorderSide(color: Colors.white, width: 1.5),
+                            side: const BorderSide(
+                              color: Colors.white,
+                              width: 1.5,
+                            ),
                           ),
-                          child: const Text('Create account'),
+                          child: const Text('Sign in'),
                         ),
                       ),
                     ],

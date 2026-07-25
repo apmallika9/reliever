@@ -2,6 +2,7 @@ package com.reliever.worker.service;
 
 import com.reliever.auth.domain.User;
 import com.reliever.auth.repository.UserRepository;
+import com.reliever.common.domain.PaymentStatus;
 import com.reliever.common.domain.ShiftStatus;
 import com.reliever.common.domain.ShopType;
 import com.reliever.common.exception.ApiException;
@@ -9,7 +10,9 @@ import com.reliever.common.security.AuthenticatedUser;
 import com.reliever.common.security.SecurityUtils;
 import com.reliever.matching.domain.ShiftInterest;
 import com.reliever.matching.domain.ShiftInterest.InterestStatus;
+import com.reliever.matching.domain.ShiftJobView;
 import com.reliever.matching.repository.ShiftInterestRepository;
+import com.reliever.matching.repository.ShiftJobViewRepository;
 import com.reliever.matching.support.ShiftMatchCriteria;
 import com.reliever.notification.event.WorkerInterestExpressedEvent;
 import com.reliever.shop.domain.Shop;
@@ -19,15 +22,20 @@ import com.reliever.shift.repository.ShiftRepository;
 import com.reliever.worker.domain.WorkerProfile;
 import com.reliever.worker.dto.WorkerDtos.JobCardResponse;
 import com.reliever.worker.dto.WorkerDtos.JobDetailResponse;
+import com.reliever.worker.dto.WorkerDtos.LiveAvailabilityResponse;
 import com.reliever.worker.dto.WorkerDtos.MyShiftResponse;
 import com.reliever.worker.dto.WorkerDtos.ProfileResponse;
+import com.reliever.worker.dto.WorkerDtos.RateShopRequest;
 import com.reliever.worker.dto.WorkerDtos.UpsertProfileRequest;
+import com.reliever.worker.dto.WorkerDtos.VerifyOtpRequest;
 import com.reliever.worker.repository.WorkerProfileRepository;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumSet;
@@ -47,6 +55,7 @@ public class WorkerService {
     private final ShiftRepository shiftRepository;
     private final ShopRepository shopRepository;
     private final ShiftInterestRepository shiftInterestRepository;
+    private final ShiftJobViewRepository shiftJobViewRepository;
     private final ApplicationEventPublisher eventPublisher;
 
     public WorkerService(
@@ -55,6 +64,7 @@ public class WorkerService {
             ShiftRepository shiftRepository,
             ShopRepository shopRepository,
             ShiftInterestRepository shiftInterestRepository,
+            ShiftJobViewRepository shiftJobViewRepository,
             ApplicationEventPublisher eventPublisher
     ) {
         this.workerProfileRepository = workerProfileRepository;
@@ -62,6 +72,7 @@ public class WorkerService {
         this.shiftRepository = shiftRepository;
         this.shopRepository = shopRepository;
         this.shiftInterestRepository = shiftInterestRepository;
+        this.shiftJobViewRepository = shiftJobViewRepository;
         this.eventPublisher = eventPublisher;
     }
 
@@ -82,6 +93,8 @@ public class WorkerService {
                 encodeCategories(request.preferredCategories()),
                 request.gender(),
                 request.availabilityStatus(),
+                request.availableUntil(),
+                request.vehicle(),
                 request.latitude(),
                 request.longitude(),
                 blankToNull(request.locationLabel()),
@@ -172,6 +185,79 @@ public class WorkerService {
     }
 
     @Transactional(readOnly = true)
+    public LiveAvailabilityResponse getLiveAvailability() {
+        LocalDate today = LocalDate.now();
+        LocalTime now = LocalTime.now();
+
+        List<Shift> openShifts = shiftRepository.findByStatusInOrderByCreatedAtDesc(
+                EnumSet.of(ShiftStatus.MATCHING, ShiftStatus.POSTED)
+        );
+        List<Shift> activeOpen = openShifts.stream()
+                .filter(shift -> !isShiftStarted(shift, today, now))
+                .toList();
+
+        int businessesSearching = (int) activeOpen.stream()
+                .map(Shift::getShopId)
+                .distinct()
+                .count();
+
+        int matchingYourSkills = (int) listJobs(null, null, null, null).stream()
+                .filter(card -> !isJobCardStarted(card, today, now))
+                .count();
+
+        return new LiveAvailabilityResponse(
+                businessesSearching,
+                matchingYourSkills,
+                estimateNextJobMinutes(businessesSearching, matchingYourSkills)
+        );
+    }
+
+    private static boolean isShiftStarted(Shift shift, LocalDate today, LocalTime now) {
+        if (shift.getShiftDate().isBefore(today)) {
+            return true;
+        }
+        if (shift.getShiftDate().isAfter(today)) {
+            return false;
+        }
+        return shift.getStartTime().isBefore(now);
+    }
+
+    private static boolean isJobCardStarted(JobCardResponse card, LocalDate today, LocalTime now) {
+        if (card.shiftDate().isBefore(today)) {
+            return true;
+        }
+        if (card.shiftDate().isAfter(today)) {
+            return false;
+        }
+        return card.startTime().isBefore(now);
+    }
+
+    private static int estimateNextJobMinutes(int businessesSearching, int matchingYourSkills) {
+        if (matchingYourSkills >= 8) {
+            return 12;
+        }
+        if (matchingYourSkills >= 4) {
+            return 18;
+        }
+        if (matchingYourSkills >= 2) {
+            return 25;
+        }
+        if (matchingYourSkills >= 1) {
+            return 32;
+        }
+        if (businessesSearching >= 10) {
+            return 28;
+        }
+        if (businessesSearching >= 5) {
+            return 35;
+        }
+        if (businessesSearching >= 1) {
+            return 45;
+        }
+        return 55;
+    }
+
+    @Transactional
     public JobDetailResponse getJob(UUID shiftId) {
         AuthenticatedUser current = SecurityUtils.requireUser();
         WorkerProfile profile = workerProfileRepository.findById(current.userId())
@@ -193,6 +279,8 @@ public class WorkerService {
                 shop.getLatitude(),
                 shop.getLongitude()
         );
+
+        recordJobView(shift, shiftId, current.userId());
 
         return new JobDetailResponse(
                 shift.getId(),
@@ -286,6 +374,55 @@ public class WorkerService {
         return result;
     }
 
+    @Transactional
+    public MyShiftResponse markEnRoute(UUID shiftId) {
+        Shift shift = requireAssignedShift(shiftId);
+        shift.markEnRoute();
+        Shop shop = shopRepository.findById(shift.getShopId())
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SHOP_NOT_FOUND", "Shop not found"));
+        return toMyShift(shift, shop, "ASSIGNED");
+    }
+
+    @Transactional
+    public MyShiftResponse verifyStartOtp(UUID shiftId, VerifyOtpRequest request) {
+        Shift shift = requireAssignedShift(shiftId);
+        shift.verifyStartOtp(request.otp());
+        Shop shop = shopRepository.findById(shift.getShopId())
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SHOP_NOT_FOUND", "Shop not found"));
+        return toMyShift(shift, shop, "ASSIGNED");
+    }
+
+    @Transactional
+    public MyShiftResponse verifyEndOtp(UUID shiftId, VerifyOtpRequest request) {
+        Shift shift = requireAssignedShift(shiftId);
+        shift.verifyEndOtp(request.otp());
+        workerProfileRepository.findById(SecurityUtils.requireUser().userId())
+                .ifPresent(WorkerProfile::recordCompletedShift);
+        Shop shop = shopRepository.findById(shift.getShopId())
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SHOP_NOT_FOUND", "Shop not found"));
+        return toMyShift(shift, shop, "ASSIGNED");
+    }
+
+    @Transactional
+    public MyShiftResponse rateShop(UUID shiftId, RateShopRequest request) {
+        Shift shift = requireAssignedShift(shiftId);
+        shift.rateShop(request.stars());
+        Shop shop = shopRepository.findById(shift.getShopId())
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SHOP_NOT_FOUND", "Shop not found"));
+        return toMyShift(shift, shop, "ASSIGNED");
+    }
+
+    private Shift requireAssignedShift(UUID shiftId) {
+        AuthenticatedUser current = SecurityUtils.requireUser();
+        requireProfile(current.userId());
+        Shift shift = shiftRepository.findById(shiftId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SHIFT_NOT_FOUND", "Shift not found"));
+        if (!current.userId().equals(shift.getAssignedWorkerId())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "NOT_ASSIGNED", "You are not assigned to this shift");
+        }
+        return shift;
+    }
+
     private void requireProfile(UUID userId) {
         if (!workerProfileRepository.existsById(userId)) {
             throw new ApiException(HttpStatus.NOT_FOUND, "PROFILE_NOT_FOUND", "Complete onboarding first");
@@ -307,6 +444,8 @@ public class WorkerService {
                 new ArrayList<>(ShiftMatchCriteria.decodeCategories(profile.getPreferredCategories())),
                 profile.getGender(),
                 profile.getAvailabilityStatus(),
+                profile.getAvailableUntil(),
+                profile.getVehicle(),
                 profile.getRatingAvg() == null ? 0 : profile.getRatingAvg().doubleValue(),
                 profile.getCompletedShifts(),
                 profile.getLatitude(),
@@ -337,6 +476,9 @@ public class WorkerService {
     }
 
     private MyShiftResponse toMyShift(Shift shift, Shop shop, String relation) {
+        PaymentStatus payment = shift.getPaymentStatus() == null
+                ? PaymentStatus.PENDING
+                : shift.getPaymentStatus();
         return new MyShiftResponse(
                 shift.getId(),
                 shift.getRoleTitle(),
@@ -349,8 +491,21 @@ public class WorkerService {
                 shift.getPayInr(),
                 shift.isUrgent(),
                 shift.getStatus(),
-                relation
+                relation,
+                payment.name(),
+                shift.isLateArrival(),
+                shift.getShopRatingStars(),
+                shift.getWorkerRatingStars()
         );
+    }
+
+    private void recordJobView(Shift shift, UUID shiftId, UUID workerId) {
+        if (shift.getStatus() != ShiftStatus.MATCHING && shift.getStatus() != ShiftStatus.POSTED) {
+            return;
+        }
+        if (!shiftJobViewRepository.existsByShiftIdAndWorkerId(shiftId, workerId)) {
+            shiftJobViewRepository.save(new ShiftJobView(shiftId, workerId));
+        }
     }
 
     private static String encodeCategories(List<ShopType> categories) {

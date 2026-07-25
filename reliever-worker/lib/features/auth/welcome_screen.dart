@@ -23,7 +23,7 @@ class WelcomeScreen extends StatelessWidget {
           backgroundColor: Colors.transparent,
           body: WelcomeLookBody(
             onSignIn: () => context.go(AppRoutes.login),
-            onCreateAccount: () => context.go(AppRoutes.signup),
+            onGetStarted: () => context.go(AppRoutes.signup),
           ),
         );
       },

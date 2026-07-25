@@ -3,9 +3,12 @@ package com.reliever.worker.api;
 import com.reliever.common.domain.ShopType;
 import com.reliever.worker.dto.WorkerDtos.JobCardResponse;
 import com.reliever.worker.dto.WorkerDtos.JobDetailResponse;
+import com.reliever.worker.dto.WorkerDtos.LiveAvailabilityResponse;
 import com.reliever.worker.dto.WorkerDtos.MyShiftResponse;
 import com.reliever.worker.dto.WorkerDtos.ProfileResponse;
+import com.reliever.worker.dto.WorkerDtos.RateShopRequest;
 import com.reliever.worker.dto.WorkerDtos.UpsertProfileRequest;
+import com.reliever.worker.dto.WorkerDtos.VerifyOtpRequest;
 import com.reliever.worker.service.WorkerService;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -41,6 +44,11 @@ public class WorkerController {
         return workerService.upsertProfile(request);
     }
 
+    @GetMapping("/live-availability")
+    public LiveAvailabilityResponse getLiveAvailability() {
+        return workerService.getLiveAvailability();
+    }
+
     @GetMapping("/jobs")
     public List<JobCardResponse> listJobs(
             @RequestParam(required = false) ShopType category,
@@ -69,5 +77,34 @@ public class WorkerController {
     @GetMapping("/shifts")
     public List<MyShiftResponse> listMyShifts() {
         return workerService.listMyShifts();
+    }
+
+    @PostMapping("/shifts/{shiftId}/en-route")
+    public MyShiftResponse markEnRoute(@PathVariable UUID shiftId) {
+        return workerService.markEnRoute(shiftId);
+    }
+
+    @PostMapping("/shifts/{shiftId}/verify-start-otp")
+    public MyShiftResponse verifyStartOtp(
+            @PathVariable UUID shiftId,
+            @Valid @RequestBody VerifyOtpRequest request
+    ) {
+        return workerService.verifyStartOtp(shiftId, request);
+    }
+
+    @PostMapping("/shifts/{shiftId}/verify-end-otp")
+    public MyShiftResponse verifyEndOtp(
+            @PathVariable UUID shiftId,
+            @Valid @RequestBody VerifyOtpRequest request
+    ) {
+        return workerService.verifyEndOtp(shiftId, request);
+    }
+
+    @PostMapping("/shifts/{shiftId}/rate-shop")
+    public MyShiftResponse rateShop(
+            @PathVariable UUID shiftId,
+            @Valid @RequestBody RateShopRequest request
+    ) {
+        return workerService.rateShop(shiftId, request);
     }
 }

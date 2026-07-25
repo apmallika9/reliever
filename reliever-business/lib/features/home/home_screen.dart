@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import 'package:google_fonts/google_fonts.dart';
 
@@ -27,6 +26,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Timer? _countdownTimer;
   Timer? _pollTimer;
   final Map<String, int> _lastInterestCounts = {};
+  int _listTab = 0;
 
   @override
   void initState() {
@@ -48,6 +48,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (appState.onboardingComplete) {
       await Future.wait([
         appState.refreshShifts(),
+        appState.refreshMatchingInsights(),
         if (appState.profile == null) appState.loadProfile(),
       ]);
       if (silent && mounted) {
@@ -75,11 +76,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              '${shift.interestedWorkerCount} worker(s) interested in ${shift.role}',
+              '${shift.interestedWorkerCount} nearby worker(s) interested in ${shift.role}',
             ),
             action: SnackBarAction(
               label: 'Review',
-              onPressed: () => context.push('/shifts/${shift.id}/candidates'),
+              onPressed: () => context.push('/shifts/${shift.id}/searching'),
             ),
             duration: const Duration(seconds: 6),
           ),
@@ -110,13 +111,22 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     setState(() {});
   }
 
+  void _openShift(Shift shift) {
+    if (shift.status == ShiftStatus.matching ||
+        shift.status == ShiftStatus.posted) {
+      context.push('/shifts/${shift.id}/searching');
+    } else {
+      context.push('/shifts/${shift.id}');
+    }
+  }
+
   Future<void> _confirmDelete(Shift shift) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete shift?'),
+        title: const Text('Delete request?'),
         content: Text(
-          'Remove “${shift.role}” from matching? This cannot be undone.',
+          'Cancel the search for “${shift.role}”? This cannot be undone.',
         ),
         actions: [
           TextButton(
@@ -136,7 +146,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       await appState.deleteShift(shift.id);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Shift deleted')),
+        const SnackBar(content: Text('Request cancelled')),
       );
     } on ApiException catch (error) {
       if (mounted) showApiError(context, error);
@@ -233,24 +243,28 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => context.push(AppRoutes.postShift),
-        icon: const Icon(Icons.add),
-        label: const Text('Post shift'),
-      ),
       body: appState.isLoading && shifts.isEmpty
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
               onRefresh: () => _refresh(),
               child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 96),
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
               physics: const AlwaysScrollableScrollPhysics(),
               children: [
                 FadeSlideIn(
                   child: _HeroCard(
-                    onPostShift: () => context.push(AppRoutes.postShift),
+                    onFindWorker: () => context.push(AppRoutes.postShift),
                   ),
                 ),
+                if (appState.onboardingComplete) ...[
+                  const SizedBox(height: 20),
+                  FadeSlideIn(
+                    delay: const Duration(milliseconds: 60),
+                    child: _ShopVicinityCard(
+                      insights: appState.matchingInsights,
+                    ),
+                  ),
+                ],
                 if (actionShifts.isNotEmpty) ...[
                   const SizedBox(height: 24),
                   const FadeSlideIn(
@@ -269,107 +283,111 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       ),
                 ],
                 const SizedBox(height: 24),
-                const FadeSlideIn(
-                  delay: Duration(milliseconds: 100),
-                  child: SectionHeader(title: 'Active shifts'),
-                ),
-                const SizedBox(height: 12),
-                if (activeShifts.isEmpty)
-                  const FadeSlideIn(
-                    delay: Duration(milliseconds: 140),
-                    child: _EmptyState(
-                      message:
-                          'No active shifts. Post one when you need cover.',
-                    ),
-                  )
-                else
-                  ...activeShifts.asMap().entries.map(
-                        (entry) {
-                          final shift = entry.value;
-                          return Padding(
-                            padding: const EdgeInsets.only(bottom: 12),
-                            child: FadeSlideIn(
-                              delay: Duration(
-                                milliseconds: 120 + entry.key * 45,
-                              ),
-                              child: _ShiftListTile(
-                                shift: shift,
-                                onTap: () =>
-                                    context.push('/shifts/${shift.id}'),
-                                onEdit: shift.status == ShiftStatus.matching ||
-                                        shift.status == ShiftStatus.posted
-                                    ? () => context
-                                        .push('/shifts/${shift.id}/edit')
-                                    : null,
-                                onDelete: shift.status ==
-                                            ShiftStatus.matching ||
-                                        shift.status == ShiftStatus.posted
-                                    ? () => _confirmDelete(shift)
-                                    : null,
-                                onReviewCandidates: shift.status ==
-                                            ShiftStatus.matching &&
-                                        shift.interestedWorkerCount > 0
-                                    ? () => context.push(
-                                          '/shifts/${shift.id}/candidates',
-                                        )
-                                    : null,
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                if (expiredShifts.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  const FadeSlideIn(
-                    delay: Duration(milliseconds: 150),
-                    child: SectionHeader(title: 'Expired'),
+                FadeSlideIn(
+                  delay: const Duration(milliseconds: 100),
+                  child: _RequestsTabBar(
+                    selectedIndex: _listTab,
+                    openCount: activeShifts.length,
+                    expiredCount: expiredShifts.length,
+                    historyCount: pastShifts.length,
+                    onChanged: (index) => setState(() => _listTab = index),
                   ),
-                  const SizedBox(height: 12),
-                  ...expiredShifts.asMap().entries.map(
-                        (entry) {
-                          final shift = entry.value;
-                          return Padding(
-                            padding: const EdgeInsets.only(bottom: 12),
-                            child: FadeSlideIn(
-                              delay: Duration(
-                                milliseconds: 160 + entry.key * 40,
-                              ),
-                              child: _ShiftListTile(
-                                shift: shift,
-                                expired: true,
-                                onTap: () =>
-                                    context.push('/shifts/${shift.id}'),
-                                onDelete: () => _confirmDelete(shift),
-                              ),
-                            ),
-                          );
-                        },
+                ),
+                const SizedBox(height: 16),
+                if (_listTab == 0) ...[
+                  if (activeShifts.isEmpty)
+                    const FadeSlideIn(
+                      delay: Duration(milliseconds: 140),
+                      child: _EmptyState(
+                        message:
+                            'No open requests. Find a replacement when you need cover in 30 minutes.',
                       ),
+                    )
+                  else
+                    ...activeShifts.asMap().entries.map(
+                          (entry) {
+                            final shift = entry.value;
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: FadeSlideIn(
+                                delay: Duration(
+                                  milliseconds: 120 + entry.key * 45,
+                                ),
+                                child: _ShiftListTile(
+                                  shift: shift,
+                                  onTap: () => _openShift(shift),
+                                  onEdit: shift.status ==
+                                              ShiftStatus.matching ||
+                                          shift.status == ShiftStatus.posted
+                                      ? () => context
+                                          .push('/shifts/${shift.id}/edit')
+                                      : null,
+                                  onDelete: shift.status ==
+                                              ShiftStatus.matching ||
+                                          shift.status == ShiftStatus.posted
+                                      ? () => _confirmDelete(shift)
+                                      : null,
+                                  onReviewCandidates: shift.status ==
+                                              ShiftStatus.matching &&
+                                          shift.interestedWorkerCount > 0
+                                      ? () => context.push(
+                                            '/shifts/${shift.id}/candidates',
+                                          )
+                                      : null,
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                ] else if (_listTab == 1) ...[
+                  if (expiredShifts.isEmpty)
+                    const FadeSlideIn(
+                      delay: Duration(milliseconds: 140),
+                      child: _EmptyState(
+                        message:
+                            'No expired requests. Open cover that passes start time shows up here.',
+                      ),
+                    )
+                  else
+                    ...expiredShifts.asMap().entries.map(
+                          (entry) {
+                            final shift = entry.value;
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: FadeSlideIn(
+                                delay: Duration(
+                                  milliseconds: 120 + entry.key * 40,
+                                ),
+                                child: _ShiftListTile(
+                                  shift: shift,
+                                  expired: true,
+                                  onTap: () => _openShift(shift),
+                                  onDelete: () => _confirmDelete(shift),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                ] else ...[
+                  if (pastShifts.isEmpty)
+                    const FadeSlideIn(
+                      delay: Duration(milliseconds: 140),
+                      child: _EmptyState(
+                        message:
+                            'Completed and cancelled cover requests appear here.',
+                      ),
+                    )
+                  else
+                    ...pastShifts.map(
+                      (shift) => Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: _ShiftListTile(
+                          shift: shift,
+                          onTap: () => context.push('/shifts/${shift.id}'),
+                        ),
+                      ),
+                    ),
                 ],
-                const SizedBox(height: 12),
-                const FadeSlideIn(
-                  delay: Duration(milliseconds: 160),
-                  child: SectionHeader(title: 'Recent history'),
-                ),
-                const SizedBox(height: 12),
-                if (pastShifts.isEmpty)
-                  const FadeSlideIn(
-                    delay: Duration(milliseconds: 180),
-                    child: _EmptyState(
-                      message:
-                          'Completed and cancelled shifts appear here.',
-                    ),
-                  )
-                else
-                  ...pastShifts.map(
-                    (shift) => Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: _ShiftListTile(
-                        shift: shift,
-                        onTap: () => context.push('/shifts/${shift.id}'),
-                      ),
-                    ),
-                  ),
               ],
             ),
             ),
@@ -377,28 +395,274 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 }
 
-class _HeroCard extends StatelessWidget {
-  const _HeroCard({required this.onPostShift});
+class _RequestsTabBar extends StatelessWidget {
+  const _RequestsTabBar({
+    required this.selectedIndex,
+    required this.openCount,
+    required this.expiredCount,
+    required this.historyCount,
+    required this.onChanged,
+  });
 
-  final VoidCallback onPostShift;
+  final int selectedIndex;
+  final int openCount;
+  final int expiredCount;
+  final int historyCount;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final tabs = [
+      ('Open', openCount),
+      ('Expired', expiredCount),
+      ('History', historyCount),
+    ];
+
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.black.withValues(alpha: 0.06)),
+      ),
+      child: Row(
+        children: [
+          for (var i = 0; i < tabs.length; i++)
+            Expanded(
+              child: _RequestsTab(
+                label: tabs[i].$1,
+                count: tabs[i].$2,
+                selected: selectedIndex == i,
+                onTap: () => onChanged(i),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RequestsTab extends StatelessWidget {
+  const _RequestsTab({
+    required this.label,
+    required this.count,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final int count;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? AppColors.primary : Colors.transparent,
+      borderRadius: BorderRadius.circular(10),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Flexible(
+                child: Text(
+                  label,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.dmSans(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: selected ? Colors.white : AppColors.textSecondary,
+                  ),
+                ),
+              ),
+              if (count > 0) ...[
+                const SizedBox(width: 6),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? Colors.white.withValues(alpha: 0.2)
+                        : AppColors.surface,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    '$count',
+                    style: GoogleFonts.dmSans(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      color: selected ? Colors.white : AppColors.primary,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ShopVicinityCard extends StatelessWidget {
+  const _ShopVicinityCard({this.insights});
+
+  final MatchingInsights? insights;
+
+  @override
+  Widget build(BuildContext context) {
+    final verifiedCount = insights?.verifiedWorkersOnline ?? 0;
+    final responseMinutes = insights?.averageResponseMinutes;
+    final arrivalMinutes = insights?.averageArrivalMinutes;
+    final categoryCount = insights?.categoryWorkersAvailable ?? 0;
+    final generalCount = insights?.generalWorkersAvailable ?? 0;
+    final categoryLabel = insights?.shopCategoryLabel ?? 'Worker';
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.success.withValues(alpha: 0.18)),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.success.withValues(alpha: 0.08),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.location_on_rounded,
+                color: AppColors.success,
+                size: 22,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Around your shop right now',
+                  style: GoogleFonts.fraunces(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          if (insights == null)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: Center(
+                child: SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              ),
+            )
+          else ...[
+            _VicinityStatRow(
+              text: verifiedCount == 1
+                  ? '1 verified worker online'
+                  : '$verifiedCount verified workers online',
+            ),
+            const SizedBox(height: 12),
+            _VicinityStatRow(
+              text: responseMinutes != null
+                  ? 'Average response time: $responseMinutes minutes'
+                  : 'Average response time: —',
+            ),
+            const SizedBox(height: 12),
+            _VicinityStatRow(
+              text: arrivalMinutes != null
+                  ? 'Average arrival time: $arrivalMinutes minutes'
+                  : 'Average arrival time: —',
+            ),
+            const SizedBox(height: 12),
+            _VicinityStatRow(
+              text: categoryCount == 1
+                  ? '1 $categoryLabel match available'
+                  : '$categoryCount $categoryLabel matches available',
+            ),
+            const SizedBox(height: 12),
+            _VicinityStatRow(
+              text: generalCount == 1
+                  ? '1 open-to-any worker nearby'
+                  : '$generalCount open-to-any workers nearby',
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _VicinityStatRow extends StatelessWidget {
+  const _VicinityStatRow({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Icon(
+          Icons.check_circle_rounded,
+          color: AppColors.success,
+          size: 20,
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            text,
+            style: GoogleFonts.dmSans(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
+              height: 1.35,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _HeroCard extends StatelessWidget {
+  const _HeroCard({required this.onFindWorker});
+
+  final VoidCallback onFindWorker;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(22),
+      padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           colors: [AppColors.primary, Color(0xFF0E5FA8), AppColors.primaryDark],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.28),
-            blurRadius: 24,
-            offset: const Offset(0, 10),
+            color: AppColors.primary.withValues(alpha: 0.32),
+            blurRadius: 28,
+            offset: const Offset(0, 12),
           ),
         ],
       ),
@@ -406,31 +670,41 @@ class _HeroCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Need cover today?',
+            'Need a worker?',
             style: GoogleFonts.fraunces(
               color: Colors.white,
-              fontSize: 26,
+              fontSize: 34,
               fontWeight: FontWeight.w700,
-              height: 1.15,
+              height: 1.08,
+              letterSpacing: -0.5,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           Text(
-            'Post a shift and get matched with verified workers nearby.',
+            'Get one in under 30 minutes.',
             style: GoogleFonts.dmSans(
-              color: Colors.white.withValues(alpha: 0.92),
-              height: 1.4,
-              fontSize: 15,
+              color: Colors.white.withValues(alpha: 0.94),
+              height: 1.35,
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
             ),
           ),
-          const SizedBox(height: 18),
-          FilledButton(
-            onPressed: onPostShift,
-            style: FilledButton.styleFrom(
-              backgroundColor: Colors.white,
-              foregroundColor: AppColors.primaryDark,
+          const SizedBox(height: 24),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              onPressed: onFindWorker,
+              style: FilledButton.styleFrom(
+                backgroundColor: Colors.white,
+                foregroundColor: AppColors.primaryDark,
+                minimumSize: const Size(double.infinity, 56),
+                textStyle: GoogleFonts.dmSans(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              child: const Text('Find Worker'),
             ),
-            child: const Text('Post shift in under 60 sec'),
           ),
         ],
       ),
@@ -462,7 +736,7 @@ class _ActionShiftCard extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  '${shift.interestedWorkerCount} workers ready for ${shift.role}',
+                  '${shift.interestedWorkerCount} nearby workers ready for ${shift.role}',
                   style: const TextStyle(
                     fontWeight: FontWeight.w700,
                     fontSize: 15,
@@ -491,7 +765,7 @@ class _ActionShiftCard extends StatelessWidget {
           SizedBox(
             width: double.infinity,
             child: FilledButton(
-              onPressed: () => context.push('/shifts/${shift.id}/candidates'),
+              onPressed: () => context.push('/shifts/${shift.id}/searching'),
               child: Text('Review ${shift.interestedWorkerCount} candidates'),
             ),
           ),
@@ -520,20 +794,21 @@ class _ShiftListTile extends StatelessWidget {
 
   bool get _canManage => onEdit != null || onDelete != null;
 
+  bool get _isMatching =>
+      !expired &&
+      (shift.status == ShiftStatus.posted ||
+          shift.status == ShiftStatus.matching);
+
+  bool get _hasAssignedWorker =>
+      shift.status == ShiftStatus.assigned ||
+      shift.status == ShiftStatus.enRoute ||
+      shift.status == ShiftStatus.checkedIn;
+
   @override
   Widget build(BuildContext context) {
-    final dateLabel = DateFormat('EEE, d MMM').format(shift.date);
+    final dayLabel = formatRelativeShiftDay(shift.date);
     final timeLabel =
-        '${DateFormat.Hm().format(shift.startTime)} – ${DateFormat.Hm().format(shift.endTime)}';
-    final durationLabel = formatShiftDuration(shift.duration);
-    final remainingLabel = !expired && shift.status == ShiftStatus.matching
-        ? formatRemainingToMatch(shift.startTime)
-        : null;
-    final railColor = expired
-        ? AppColors.textSecondary
-        : shift.isUrgent
-            ? AppColors.urgent
-            : AppColors.statusRail(shift.status);
+        formatShiftTimeRange12h(shift.startTime, shift.endTime);
 
     return Material(
       color: Colors.transparent,
@@ -544,168 +819,256 @@ class _ShiftListTile extends StatelessWidget {
           decoration: BoxDecoration(
             color: AppColors.card,
             borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: expired
+                  ? Colors.black.withValues(alpha: 0.06)
+                  : _isMatching
+                      ? AppColors.success.withValues(alpha: 0.2)
+                      : Colors.black.withValues(alpha: 0.05),
+            ),
             boxShadow: [
               BoxShadow(
-                color: railColor.withValues(alpha: 0.12),
-                blurRadius: 16,
-                offset: const Offset(0, 6),
+                color: Colors.black.withValues(alpha: 0.04),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
               ),
             ],
           ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Container(width: 5, color: railColor),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(14, 14, 8, 14),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 8, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  shift.role,
-                                  style: GoogleFonts.dmSans(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: [
-                                  ShiftStatusChip(
-                                    status: shift.status,
-                                    expired: expired,
-                                  ),
-                                  if (remainingLabel != null) ...[
-                                    const SizedBox(height: 4),
-                                    SoftPulse(
-                                      child: Text(
-                                        remainingLabel,
-                                        textAlign: TextAlign.right,
-                                        style: GoogleFonts.dmSans(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w700,
-                                          color: AppColors.matching,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                              if (_canManage)
-                                PopupMenuButton<String>(
-                                  padding: EdgeInsets.zero,
-                                  onSelected: (value) {
-                                    if (value == 'edit') onEdit?.call();
-                                    if (value == 'delete') onDelete?.call();
-                                  },
-                                  itemBuilder: (context) => [
-                                    if (onEdit != null)
-                                      const PopupMenuItem(
-                                        value: 'edit',
-                                        child: Text('Edit'),
-                                      ),
-                                    if (onDelete != null)
-                                      const PopupMenuItem(
-                                        value: 'delete',
-                                        child: Text('Delete'),
-                                      ),
-                                  ],
-                                ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
                           Text(
-                            '$dateLabel · $timeLabel · $durationLabel',
+                            shift.role,
+                            style: GoogleFonts.fraunces(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w700,
+                              height: 1.15,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            dayLabel,
                             style: GoogleFonts.dmSans(
                               fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.primaryDark,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textPrimary,
                             ),
                           ),
-                          const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              Text(
-                                '₹${shift.payInr}/hr',
-                                style: GoogleFonts.dmSans(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.primary,
-                                ),
-                              ),
-                              if (shift.isUrgent) ...[
-                                const SizedBox(width: 8),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.urgentSoft,
-                                    borderRadius: BorderRadius.circular(999),
-                                  ),
-                                  child: Text(
-                                    'URGENT',
-                                    style: GoogleFonts.dmSans(
-                                      color: AppColors.urgent,
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ],
+                          const SizedBox(height: 2),
+                          Text(
+                            timeLabel,
+                            style: GoogleFonts.dmSans(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.textSecondary,
+                            ),
                           ),
-                          if (shift.assignedWorkerName != null) ...[
-                            const SizedBox(height: 8),
-                            Text(
-                              'Assigned: ${shift.assignedWorkerName}',
-                              style: const TextStyle(fontSize: 13),
-                            ),
-                          ] else if (shift.status == ShiftStatus.matching) ...[
-                            const SizedBox(height: 8),
-                            Text(
-                              '${shift.interestedWorkerCount} workers interested',
-                              style: GoogleFonts.dmSans(
-                                fontSize: 13,
-                                color: shift.interestedWorkerCount > 0
-                                    ? AppColors.success
-                                    : AppColors.textSecondary,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            if (onReviewCandidates != null) ...[
-                              const SizedBox(height: 12),
-                              SizedBox(
-                                width: double.infinity,
-                                child: FilledButton(
-                                  onPressed: onReviewCandidates,
-                                  child: Text(
-                                    'Review ${shift.interestedWorkerCount} candidates',
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
                         ],
                       ),
                     ),
+                    if (shift.isUrgent && !expired)
+                      Container(
+                        margin: const EdgeInsets.only(right: 4, top: 2),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.urgentSoft,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          'URGENT',
+                          style: GoogleFonts.dmSans(
+                            color: AppColors.urgent,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    if (_canManage)
+                      PopupMenuButton<String>(
+                        padding: EdgeInsets.zero,
+                        onSelected: (value) {
+                          if (value == 'edit') onEdit?.call();
+                          if (value == 'delete') onDelete?.call();
+                        },
+                        itemBuilder: (context) => [
+                          if (onEdit != null)
+                            const PopupMenuItem(
+                              value: 'edit',
+                              child: Text('Edit'),
+                            ),
+                          if (onDelete != null)
+                            const PopupMenuItem(
+                              value: 'delete',
+                              child: Text('Delete'),
+                            ),
+                        ],
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  '₹${shift.totalPayInr} Total',
+                  style: GoogleFonts.dmSans(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.primary,
                   ),
+                ),
+                if (_isMatching) ...[
+                  const SizedBox(height: 14),
+                  SoftPulse(
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: const BoxDecoration(
+                            color: AppColors.success,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Finding nearby workers…',
+                          style: GoogleFonts.dmSans(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.success,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  _ShiftMetricRow(
+                    label: 'Worker expected in',
+                    value: shift.expectedMatchMinutes != null
+                        ? '~${shift.expectedMatchMinutes} minutes'
+                        : '—',
+                  ),
+                  const SizedBox(height: 6),
+                  _ShiftMetricRow(
+                    label: 'Workers nearby',
+                    value: '${shift.nearbyWorkerCount ?? 0}',
+                  ),
+                  if (onReviewCandidates != null) ...[
+                    const SizedBox(height: 14),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: onReviewCandidates,
+                        child: Text(
+                          'Review ${shift.interestedWorkerCount} candidates',
+                        ),
+                      ),
+                    ),
+                  ],
+                ] else if (_hasAssignedWorker) ...[
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: AppColors.statusRail(shift.status),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _assignedStatusLabel(),
+                          style: GoogleFonts.dmSans(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (shift.assignedWorkerName != null) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      shift.assignedWorkerName!,
+                      style: GoogleFonts.dmSans(
+                        fontSize: 13,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                  if (shift.status != ShiftStatus.checkedIn) ...[
+                    const SizedBox(height: 12),
+                    _ShiftMetricRow(
+                      label: 'Starts in',
+                      value: formatMinutesUntilStart(shift.startTime),
+                    ),
+                  ],
+                ] else ...[
+                  const SizedBox(height: 10),
+                  ShiftStatusChip(status: shift.status, expired: expired),
                 ],
-              ),
+              ],
             ),
           ),
         ),
       ),
+    );
+  }
+
+  String _assignedStatusLabel() {
+    return switch (shift.status) {
+      ShiftStatus.enRoute => 'Worker en route…',
+      ShiftStatus.checkedIn => 'Worker checked in',
+      _ => 'Worker assigned',
+    };
+  }
+}
+
+class _ShiftMetricRow extends StatelessWidget {
+  const _ShiftMetricRow({
+    required this.label,
+    required this.value,
+  });
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            '$label:',
+            style: GoogleFonts.dmSans(
+              fontSize: 13,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ),
+        Text(
+          value,
+          style: GoogleFonts.dmSans(
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textPrimary,
+          ),
+        ),
+      ],
     );
   }
 }

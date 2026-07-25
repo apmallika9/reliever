@@ -45,3 +45,13 @@ String formatRemainingToMatch(DateTime startTime, [DateTime? now]) {
   }
   return '${formatShiftDuration(remaining)} left to match';
 }
+
+/// Compact countdown to shift start for job cards, e.g. `28 mins to start`.
+String formatMinutesToStart(DateTime startTime, [DateTime? now]) {
+  final remaining = remainingToMatch(startTime, now);
+  final minutes = remaining.inMinutes;
+  if (minutes <= 0) return 'Starting now';
+  if (minutes == 1) return '1 min to start';
+  if (minutes < 60) return '$minutes mins to start';
+  return '${formatShiftDuration(remaining)} to start';
+}

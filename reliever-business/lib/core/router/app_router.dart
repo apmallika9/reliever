@@ -7,6 +7,7 @@ import '../../features/auth/signup_screen.dart';
 import '../../features/auth/welcome_screen.dart';
 import '../../features/home/home_screen.dart';
 import '../../features/matching/candidates_screen.dart';
+import '../../features/matching/search_progress_screen.dart';
 import '../../features/profile/edit_profile_screen.dart';
 import '../../features/profile/profile_screen.dart';
 import '../../features/shifts/post_shift_screen.dart';
@@ -99,6 +100,13 @@ GoRouter createRouter() {
         builder: (context, state) {
           final id = state.pathParameters['id']!;
           return PostShiftScreen(shiftId: id);
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.searchProgress,
+        builder: (context, state) {
+          final id = state.pathParameters['id']!;
+          return SearchProgressScreen(shiftId: id);
         },
       ),
       GoRoute(

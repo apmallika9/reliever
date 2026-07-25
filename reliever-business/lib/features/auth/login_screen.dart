@@ -126,7 +126,7 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               const SizedBox(height: 8),
               const Text(
-                'Sign in with your phone number to manage shifts.',
+                'Sign in to request emergency cover at your shop.',
                 style: TextStyle(
                   fontSize: 15,
                   color: AppColors.textSecondary,

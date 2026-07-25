@@ -382,7 +382,7 @@ class _SignupScreenState extends State<SignupScreen> {
             ),
             const SizedBox(height: 8),
             const Text(
-              'Workers are matched based on shop type and location.',
+              'Nearby workers are alerted when you need cover in ~30 minutes.',
               style: TextStyle(color: AppColors.textSecondary),
             ),
             const SizedBox(height: 24),

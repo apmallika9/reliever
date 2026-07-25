@@ -19,6 +19,8 @@ class WorkerRepository {
     required WorkerGender gender,
     required AvailabilityStatus availabilityStatus,
     required int workRadiusKm,
+    int? availableUntilMinutes,
+    WorkerVehicle vehicle = WorkerVehicle.bike,
     double? latitude,
     double? longitude,
     String? locationLabel,
@@ -33,6 +35,8 @@ class WorkerRepository {
             preferredCategories.map(shopTypeToApi).toList(),
         'gender': workerGenderToApi(gender),
         'availabilityStatus': availabilityToApi(availabilityStatus),
+        'availableUntil': localTimeMinutesToApi(availableUntilMinutes),
+        'vehicle': workerVehicleToApi(vehicle),
         'workRadiusKm': workRadiusKm,
         'latitude': latitude,
         'longitude': longitude,
@@ -100,6 +104,49 @@ class WorkerRepository {
     return list
         .map((item) => myShiftFromJson(item as Map<String, dynamic>))
         .toList();
+  }
+
+  Future<MyShift> markEnRoute(String shiftId) async {
+    final json = await _apiClient.post(
+      '/worker/shifts/$shiftId/en-route',
+      authenticated: true,
+    );
+    return myShiftFromJson(json);
+  }
+
+  Future<MyShift> verifyStartOtp(String shiftId, String otp) async {
+    final json = await _apiClient.post(
+      '/worker/shifts/$shiftId/verify-start-otp',
+      authenticated: true,
+      body: {'otp': otp},
+    );
+    return myShiftFromJson(json);
+  }
+
+  Future<MyShift> verifyEndOtp(String shiftId, String otp) async {
+    final json = await _apiClient.post(
+      '/worker/shifts/$shiftId/verify-end-otp',
+      authenticated: true,
+      body: {'otp': otp},
+    );
+    return myShiftFromJson(json);
+  }
+
+  Future<MyShift> rateShop(String shiftId, int stars) async {
+    final json = await _apiClient.post(
+      '/worker/shifts/$shiftId/rate-shop',
+      authenticated: true,
+      body: {'stars': stars},
+    );
+    return myShiftFromJson(json);
+  }
+
+  Future<LiveAvailability> getLiveAvailability() async {
+    final json = await _apiClient.get(
+      '/worker/live-availability',
+      authenticated: true,
+    );
+    return liveAvailabilityFromJson(json);
   }
 
   Future<void> registerDeviceToken(

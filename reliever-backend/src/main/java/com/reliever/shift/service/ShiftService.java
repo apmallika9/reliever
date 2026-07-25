@@ -2,6 +2,7 @@ package com.reliever.shift.service;
 
 import com.reliever.auth.domain.User;
 import com.reliever.auth.repository.UserRepository;
+import com.reliever.common.domain.PaymentStatus;
 import com.reliever.common.domain.ShiftStatus;
 import com.reliever.common.exception.ApiException;
 import com.reliever.common.security.AuthenticatedUser;
@@ -9,7 +10,8 @@ import com.reliever.common.security.SecurityUtils;
 import com.reliever.matching.domain.ShiftInterest;
 import com.reliever.matching.domain.ShiftInterest.InterestStatus;
 import com.reliever.matching.repository.ShiftInterestRepository;
-import com.reliever.notification.event.ShiftPostedEvent;
+import com.reliever.matching.support.ShiftMatchCriteria;
+import com.reliever.matching.support.ShiftMatchingEstimator;
 import com.reliever.shop.domain.Shop;
 import com.reliever.shop.repository.ShopRepository;
 import com.reliever.shop.service.ShopService;
@@ -18,10 +20,15 @@ import com.reliever.shift.dto.ShiftDtos.AssignWorkerRequest;
 import com.reliever.shift.dto.ShiftDtos.CandidateListResponse;
 import com.reliever.shift.dto.ShiftDtos.CandidateResponse;
 import com.reliever.shift.dto.ShiftDtos.CreateShiftRequest;
+import com.reliever.shift.dto.ShiftDtos.RateWorkerRequest;
 import com.reliever.shift.dto.ShiftDtos.ShiftResponse;
 import com.reliever.shift.dto.ShiftDtos.UpdateShiftRequest;
 import com.reliever.shift.repository.ShiftRepository;
+import com.reliever.notification.event.ShiftPostedEvent;
+import com.reliever.worker.domain.WorkerProfile;
 import com.reliever.worker.repository.WorkerProfileRepository;
+import com.reliever.worker.support.WorkerBadges;
+import com.reliever.worker.support.WorkerReliability;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -90,18 +97,19 @@ public class ShiftService {
         return toResponse(shift, shop);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public List<ShiftResponse> listMyShifts() {
         AuthenticatedUser owner = SecurityUtils.requireUser();
         Shop shop = shopRepository.findFirstByOwnerId(owner.userId())
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SHOP_NOT_FOUND", "Shop not found"));
 
+        List<WorkerProfile> workers = workerProfileRepository.findAll();
         return shiftRepository.findByShopIdOrderByCreatedAtDesc(shop.getId()).stream()
-                .map(shift -> toResponse(shift, shop))
+                .map(shift -> toResponse(shift, shop, workers))
                 .toList();
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public ShiftResponse getShift(UUID shiftId) {
         AuthenticatedUser owner = SecurityUtils.requireUser();
         Shift shift = getOwnedShift(shiftId, owner.userId());
@@ -121,20 +129,40 @@ public class ShiftService {
         List<ShiftInterest> interests = shiftInterestRepository
                 .findByShiftIdAndStatusOrderByCreatedAtAsc(shiftId, InterestStatus.INTERESTED);
 
+        Shop shop = shopService.requireOwnedShop(shift.getShopId(), owner.userId());
+
         Map<UUID, User> workers = userRepository.findAllById(
                 interests.stream().map(ShiftInterest::getWorkerId).toList()
         ).stream().collect(Collectors.toMap(User::getId, Function.identity()));
 
+        Map<UUID, WorkerProfile> profiles = workerProfileRepository.findAllById(
+                interests.stream().map(ShiftInterest::getWorkerId).toList()
+        ).stream().collect(Collectors.toMap(WorkerProfile::getUserId, Function.identity()));
+
         List<CandidateResponse> candidates = interests.stream()
                 .map(interest -> {
                     User worker = workers.get(interest.getWorkerId());
+                    WorkerProfile profile = profiles.get(interest.getWorkerId());
+                    Double distanceKm = profile == null
+                            ? null
+                            : ShiftMatchCriteria.distanceKm(
+                                    profile.getLatitude(),
+                                    profile.getLongitude(),
+                                    shop.getLatitude(),
+                                    shop.getLongitude()
+                            );
+                    double rating = profile != null ? profile.getRatingAvg().doubleValue() : 0.0;
+                    int completed = profile != null ? profile.getCompletedShifts() : 0;
+                    boolean verified = worker != null && worker.isVerified();
                     return new CandidateResponse(
                             interest.getWorkerId(),
                             worker != null ? worker.getFullName() : "Worker",
-                            4.5,
-                            0,
-                            0.0,
-                            worker != null && worker.isVerified()
+                            rating,
+                            completed,
+                            distanceKm != null ? distanceKm : 0.0,
+                            verified,
+                            WorkerBadges.compute(rating, completed, verified),
+                            WorkerReliability.estimatePercent(rating, completed)
                     );
                 })
                 .toList();
@@ -169,19 +197,15 @@ public class ShiftService {
     }
 
     @Transactional
-    public ShiftResponse completeShift(UUID shiftId) {
+    public ShiftResponse rateWorker(UUID shiftId, RateWorkerRequest request) {
         AuthenticatedUser owner = SecurityUtils.requireUser();
         Shift shift = getOwnedShift(shiftId, owner.userId());
         Shop shop = shopService.requireOwnedShop(shift.getShopId(), owner.userId());
 
-        if (shift.getStatus() != ShiftStatus.ASSIGNED) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "SHIFT_NOT_COMPLETABLE", "Only assigned shifts can be completed");
-        }
-
-        shift.setStatus(ShiftStatus.COMPLETED);
+        shift.rateWorker(request.stars());
         if (shift.getAssignedWorkerId() != null) {
             workerProfileRepository.findById(shift.getAssignedWorkerId())
-                    .ifPresent(profile -> profile.recordCompletedShift());
+                    .ifPresent(profile -> profile.applyEmployerRating(request.stars()));
         }
         return toResponse(shift, shop);
     }
@@ -265,16 +289,68 @@ public class ShiftService {
     }
 
     private ShiftResponse toResponse(Shift shift, Shop shop) {
+        return toResponse(shift, shop, workerProfileRepository.findAll());
+    }
+
+    private ShiftResponse toResponse(Shift shift, Shop shop, List<WorkerProfile> workers) {
+        shift.ensureAttendanceOtps();
+
         int interestedCount = shiftInterestRepository
                 .findByShiftIdAndStatusOrderByCreatedAtAsc(shift.getId(), InterestStatus.INTERESTED)
                 .size();
 
         String assignedName = null;
+        WorkerProfile assignedWorker = null;
         if (shift.getAssignedWorkerId() != null) {
             assignedName = userRepository.findById(shift.getAssignedWorkerId())
                     .map(User::getFullName)
                     .orElse(null);
+            assignedWorker = workers.stream()
+                    .filter(profile -> shift.getAssignedWorkerId().equals(profile.getUserId()))
+                    .findFirst()
+                    .orElse(null);
         }
+
+        Integer nearbyWorkerCount = null;
+        Integer expectedMatchMinutes = null;
+        Integer estimatedArrivalMinutes = null;
+
+        if (shift.getStatus() == ShiftStatus.POSTED || shift.getStatus() == ShiftStatus.MATCHING) {
+            nearbyWorkerCount = ShiftMatchingEstimator.countMatchingWorkers(workers, shop, shift);
+            expectedMatchMinutes = ShiftMatchingEstimator.estimateLikelyMatchMinutes(
+                    nearbyWorkerCount,
+                    interestedCount,
+                    shift.isUrgent()
+            );
+        } else if (shift.getStatus() == ShiftStatus.ASSIGNED
+                || shift.getStatus() == ShiftStatus.EN_ROUTE
+                || shift.getStatus() == ShiftStatus.CHECKED_IN) {
+            if (assignedWorker != null) {
+                Double distanceKm = ShiftMatchCriteria.distanceKm(
+                        assignedWorker.getLatitude(),
+                        assignedWorker.getLongitude(),
+                        shop.getLatitude(),
+                        shop.getLongitude()
+                );
+                estimatedArrivalMinutes = ShiftMatchingEstimator.estimateArrivalMinutes(
+                        distanceKm,
+                        shift.getStatus()
+                );
+            }
+        }
+
+        String startOtp = null;
+        String endOtp = null;
+        if (shift.getStatus() == ShiftStatus.ASSIGNED || shift.getStatus() == ShiftStatus.EN_ROUTE) {
+            startOtp = shift.getStartOtp();
+        }
+        if (shift.getStatus() == ShiftStatus.CHECKED_IN) {
+            endOtp = shift.getEndOtp();
+        }
+
+        PaymentStatus paymentStatus = shift.getPaymentStatus() == null
+                ? PaymentStatus.PENDING
+                : shift.getPaymentStatus();
 
         return new ShiftResponse(
                 shift.getId(),
@@ -291,7 +367,16 @@ public class ShiftService {
                 shift.isUrgent(),
                 shift.getAssignedWorkerId(),
                 assignedName,
-                interestedCount
+                interestedCount,
+                nearbyWorkerCount,
+                expectedMatchMinutes,
+                estimatedArrivalMinutes,
+                startOtp,
+                endOtp,
+                paymentStatus,
+                shift.isLateArrival(),
+                shift.getWorkerRatingStars(),
+                shift.getShopRatingStars()
         );
     }
 }

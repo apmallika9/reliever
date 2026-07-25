@@ -24,6 +24,7 @@ class ShiftDetailScreen extends StatefulWidget {
 
 class _ShiftDetailScreenState extends State<ShiftDetailScreen> {
   Timer? _countdownTimer;
+  Timer? _pollTimer;
 
   @override
   void initState() {
@@ -32,11 +33,16 @@ class _ShiftDetailScreenState extends State<ShiftDetailScreen> {
     _countdownTimer = Timer.periodic(const Duration(minutes: 1), (_) {
       if (mounted) setState(() {});
     });
+    _pollTimer = Timer.periodic(const Duration(seconds: 4), (_) {
+      if (!mounted) return;
+      unawaited(appState.refreshShifts());
+    });
   }
 
   @override
   void dispose() {
     _countdownTimer?.cancel();
+    _pollTimer?.cancel();
     appState.removeListener(_onStateChanged);
     super.dispose();
   }
@@ -47,12 +53,54 @@ class _ShiftDetailScreenState extends State<ShiftDetailScreen> {
       shift.status == ShiftStatus.matching ||
       shift.status == ShiftStatus.posted;
 
-  Future<void> _completeShift(Shift shift) async {
+  Future<void> _rateWorker(Shift shift) async {
+    var stars = 5;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setLocal) => AlertDialog(
+          title: const Text('Rate worker'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(shift.assignedWorkerName ?? 'Worker'),
+              const SizedBox(height: 12),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(5, (i) {
+                  final value = i + 1;
+                  return IconButton(
+                    onPressed: () => setLocal(() => stars = value),
+                    icon: Icon(
+                      value <= stars
+                          ? Icons.star_rounded
+                          : Icons.star_outline_rounded,
+                      color: const Color(0xFFFBBF24),
+                    ),
+                  );
+                }),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Later'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Submit'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true || !mounted) return;
     try {
-      await appState.completeShift(shift.id);
+      await appState.rateWorker(shift.id, stars);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Shift marked completed')),
+          const SnackBar(content: Text('Thanks for rating')),
         );
       }
     } on ApiException catch (error) {
@@ -64,9 +112,9 @@ class _ShiftDetailScreenState extends State<ShiftDetailScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete shift?'),
+        title: const Text('Cancel request?'),
         content: Text(
-          'Remove “${shift.role}” from matching? This cannot be undone.',
+          'Cancel the search for “${shift.role}”? This cannot be undone.',
         ),
         actions: [
           TextButton(
@@ -87,7 +135,7 @@ class _ShiftDetailScreenState extends State<ShiftDetailScreen> {
       if (!mounted) return;
       context.go(AppRoutes.home);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Shift deleted')),
+        const SnackBar(content: Text('Request cancelled')),
       );
     } on ApiException catch (error) {
       if (mounted) showApiError(context, error);
@@ -105,7 +153,7 @@ class _ShiftDetailScreenState extends State<ShiftDetailScreen> {
             onPressed: () => context.go(AppRoutes.home),
           ),
         ),
-        body: const Center(child: Text('Shift not found')),
+        body: const Center(child: Text('Request not found')),
       );
     }
 
@@ -148,7 +196,7 @@ class _ShiftDetailScreenState extends State<ShiftDetailScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '${shift.interestedWorkerCount} workers are interested',
+                      '${shift.interestedWorkerCount} nearby workers interested',
                       style: const TextStyle(
                         fontWeight: FontWeight.w700,
                         fontSize: 16,
@@ -156,7 +204,7 @@ class _ShiftDetailScreenState extends State<ShiftDetailScreen> {
                     ),
                     const SizedBox(height: 8),
                     const Text(
-                      'Review profiles and choose who to assign.',
+                      'Review profiles and choose who arrives in ~30 minutes.',
                       style: TextStyle(color: AppColors.textSecondary),
                     ),
                     const SizedBox(height: 12),
@@ -218,11 +266,66 @@ class _ShiftDetailScreenState extends State<ShiftDetailScreen> {
             value: formatShiftDuration(shift.duration),
           ),
           _DetailRow(label: 'Pay', value: '₹${shift.payInr}/hr'),
-          _DetailRow(label: 'Skills', value: shift.skills),
+          _DetailRow(
+            label: 'Experience required',
+            value: ExperienceRequired.fromStored(shift.skills).label,
+          ),
           _DetailRow(label: 'Gender', value: shift.genderPreference.label),
           if (shift.assignedWorkerName != null) ...[
             const SizedBox(height: 16),
             _DetailRow(label: 'Assigned worker', value: shift.assignedWorkerName!),
+          ],
+          if (shift.status == ShiftStatus.assigned ||
+              shift.status == ShiftStatus.enRoute) ...[
+            const SizedBox(height: 24),
+            _OtpPanel(
+              title: 'START OTP',
+              subtitle: 'Tell the worker this code when they arrive',
+              otp: shift.startOtp,
+            ),
+          ],
+          if (shift.status == ShiftStatus.checkedIn) ...[
+            const SizedBox(height: 24),
+            _OtpPanel(
+              title: 'END OTP',
+              subtitle: 'Tell the worker this code when the shift ends',
+              otp: shift.endOtp,
+            ),
+          ],
+          if (shift.status == ShiftStatus.completed) ...[
+            const SizedBox(height: 24),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: AppColors.successSoft,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Text(
+                shift.paymentStatus == 'RELEASED'
+                    ? 'Payment Released'
+                    : 'Completed',
+                style: const TextStyle(
+                  color: AppColors.success,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 16,
+                ),
+              ),
+            ),
+            if (shift.workerRatingStars == null) ...[
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: appState.isLoading ? null : () => _rateWorker(shift),
+                child: const Text('Rate worker'),
+              ),
+            ] else
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(
+                  'You rated ${shift.workerRatingStars} ★',
+                  style: const TextStyle(color: AppColors.textSecondary),
+                ),
+              ),
           ],
           if (canManage) ...[
             const SizedBox(height: 24),
@@ -249,13 +352,66 @@ class _ShiftDetailScreenState extends State<ShiftDetailScreen> {
               ],
             ),
           ],
-          if (shift.status == ShiftStatus.assigned) ...[
-            const SizedBox(height: 24),
-            OutlinedButton(
-              onPressed: appState.isLoading ? null : () => _completeShift(shift),
-              child: const Text('Mark shift completed'),
+        ],
+      ),
+    );
+  }
+}
+
+class _OtpPanel extends StatelessWidget {
+  const _OtpPanel({
+    required this.title,
+    required this.subtitle,
+    required this.otp,
+  });
+
+  final String title;
+  final String subtitle;
+  final String? otp;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [AppColors.primary, Color(0xFF0E5FA8), AppColors.primaryDark],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              color: Colors.white70,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1.2,
             ),
-          ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            otp ?? '——————',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 40,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 8,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            subtitle,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.9),
+              fontWeight: FontWeight.w500,
+              height: 1.35,
+            ),
+          ),
         ],
       ),
     );

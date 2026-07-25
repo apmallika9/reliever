@@ -14,6 +14,8 @@ abstract final class AppColors {
   static const successSoft = Color(0xFFE0F2F1);
   static const urgent = Color(0xFFDC2626);
   static const urgentSoft = Color(0xFFFEE2E2);
+  static const emergencyOrange = Color(0xFFEA580C);
+  static const emergencyOrangeSoft = Color(0xFFFFF7ED);
   static const surface = Color(0xFFEEF3F8);
   static const surfaceWarm = Color(0xFFF3EFE8);
   static const card = Colors.white;
