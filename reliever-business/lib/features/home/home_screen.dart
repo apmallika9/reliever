@@ -252,9 +252,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           ),
         ],
       ),
-      body: appState.isLoading && shifts.isEmpty
-          ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
+      body: RefreshIndicator(
               onRefresh: () => _refresh(),
               child: ListView(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
@@ -611,6 +609,19 @@ class _ShopVicinityCard extends StatelessWidget {
                   ? '1 open-to-any worker nearby'
                   : '$generalCount open-to-any workers nearby',
             ),
+            if (verifiedCount == 0 &&
+                categoryCount == 0 &&
+                generalCount == 0) ...[
+              const SizedBox(height: 14),
+              Text(
+                'No workers nearby yet. When workers join Reliever near you, they will show up here.',
+                style: GoogleFonts.dmSans(
+                  fontSize: 13,
+                  height: 1.35,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
           ],
         ],
       ),

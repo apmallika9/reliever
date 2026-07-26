@@ -104,20 +104,23 @@ Shift shiftFromJson(Map<String, dynamic> json) {
 }
 
 MatchingInsights matchingInsightsFromJson(Map<String, dynamic> json) {
+  int? asInt(dynamic value) => (value as num?)?.toInt();
+  String? asString(dynamic value) => value?.toString();
+
   return MatchingInsights(
-    estimatedArrivalMinutes: json['estimatedArrivalMinutes'] as int?,
-    arrivalShiftRole: json['arrivalShiftRole'] as String?,
-    arrivalShiftId: json['arrivalShiftId'] as String?,
-    nearbyWorkerCount: json['nearbyWorkerCount'] as int? ?? 0,
-    likelyMatchMinutes: json['likelyMatchMinutes'] as int?,
-    matchShiftRole: json['matchShiftRole'] as String?,
-    matchShiftId: json['matchShiftId'] as String?,
-    verifiedWorkersOnline: json['verifiedWorkersOnline'] as int? ?? 0,
-    averageResponseMinutes: json['averageResponseMinutes'] as int?,
-    averageArrivalMinutes: json['averageArrivalMinutes'] as int?,
-    categoryWorkersAvailable: json['categoryWorkersAvailable'] as int? ?? 0,
-    generalWorkersAvailable: json['generalWorkersAvailable'] as int? ?? 0,
-    businessCategoryLabel: json['businessCategoryLabel'] as String? ?? 'Worker',
+    estimatedArrivalMinutes: asInt(json['estimatedArrivalMinutes']),
+    arrivalShiftRole: asString(json['arrivalShiftRole']),
+    arrivalShiftId: asString(json['arrivalShiftId']),
+    nearbyWorkerCount: asInt(json['nearbyWorkerCount']) ?? 0,
+    likelyMatchMinutes: asInt(json['likelyMatchMinutes']),
+    matchShiftRole: asString(json['matchShiftRole']),
+    matchShiftId: asString(json['matchShiftId']),
+    verifiedWorkersOnline: asInt(json['verifiedWorkersOnline']) ?? 0,
+    averageResponseMinutes: asInt(json['averageResponseMinutes']),
+    averageArrivalMinutes: asInt(json['averageArrivalMinutes']),
+    categoryWorkersAvailable: asInt(json['categoryWorkersAvailable']) ?? 0,
+    generalWorkersAvailable: asInt(json['generalWorkersAvailable']) ?? 0,
+    businessCategoryLabel: asString(json['businessCategoryLabel']) ?? 'Worker',
   );
 }
 

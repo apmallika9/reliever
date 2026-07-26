@@ -241,23 +241,29 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  Future<void> refreshShifts() async {
-    _setLoading(true);
+  Future<void> refreshShifts({bool showLoading = false}) async {
+    if (showLoading) {
+      _setLoading(true);
+    }
     try {
       _shifts = await _shiftRepository.listShifts();
       notifyListeners();
     } finally {
-      _setLoading(false);
+      if (showLoading) {
+        _setLoading(false);
+      }
     }
   }
 
   Future<void> refreshMatchingInsights() async {
     try {
       _matchingInsights = await _shiftRepository.getMatchingInsights();
-      notifyListeners();
-    } catch (_) {
-      // Insights are optional on home; card shows placeholders on failure.
+    } catch (error, stack) {
+      // Insights are optional on home — never leave the card spinning forever.
+      debugPrint('matching insights refresh failed: $error\n$stack');
+      _matchingInsights = const MatchingInsights();
     }
+    notifyListeners();
   }
 
   Future<Shift> createShift({
