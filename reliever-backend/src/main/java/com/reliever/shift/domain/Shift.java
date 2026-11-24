@@ -30,8 +30,15 @@ public class Shift extends AuditableEntity {
     @Id
     private UUID id;
 
-    @Column(name = "business_id", nullable = false)
+    @Column(name = "business_id")
     private UUID businessId;
+
+    @Column(name = "home_id")
+    private UUID homeId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "home_service_type", length = 40)
+    private com.reliever.common.domain.HomeServiceType homeServiceType;
 
     @Column(name = "role_title", nullable = false, length = 120)
     private String roleTitle;
@@ -132,12 +139,50 @@ public class Shift extends AuditableEntity {
         this.paymentStatus = PaymentStatus.PENDING;
     }
 
+    public static Shift forHome(
+            UUID homeId,
+            com.reliever.common.domain.HomeServiceType homeServiceType,
+            String roleTitle,
+            LocalDate shiftDate,
+            LocalTime startTime,
+            LocalTime endTime,
+            int payInr,
+            String skillsRequired
+    ) {
+        Shift shift = new Shift(
+                null,
+                roleTitle,
+                shiftDate,
+                startTime,
+                endTime,
+                payInr,
+                skillsRequired,
+                GenderPreference.ANY,
+                false
+        );
+        shift.homeId = homeId;
+        shift.homeServiceType = homeServiceType;
+        return shift;
+    }
+
     public UUID getId() {
         return id;
     }
 
     public UUID getBusinessId() {
         return businessId;
+    }
+
+    public UUID getHomeId() {
+        return homeId;
+    }
+
+    public com.reliever.common.domain.HomeServiceType getHomeServiceType() {
+        return homeServiceType;
+    }
+
+    public boolean isHomeRequest() {
+        return homeId != null;
     }
 
     public String getRoleTitle() {
@@ -339,6 +384,20 @@ public class Shift extends AuditableEntity {
 
     public void cancel() {
         this.status = ShiftStatus.CANCELLED;
+        this.assignedWorkerId = null;
+        this.startOtp = null;
+        this.endOtp = null;
+    }
+
+    public void expire() {
+        if (status != ShiftStatus.POSTED
+                && status != ShiftStatus.MATCHING
+                && status != ShiftStatus.ASSIGNED
+                && status != ShiftStatus.EN_ROUTE
+                && status != ShiftStatus.CHECKED_IN) {
+            return;
+        }
+        this.status = ShiftStatus.EXPIRED;
         this.assignedWorkerId = null;
         this.startOtp = null;
         this.endOtp = null;

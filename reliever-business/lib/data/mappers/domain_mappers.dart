@@ -100,6 +100,8 @@ Shift shiftFromJson(Map<String, dynamic> json) {
     lateArrival: json['lateArrival'] as bool? ?? false,
     workerRatingStars: json['workerRatingStars'] as int?,
     businessRatingStars: json['businessRatingStars'] as int?,
+    businessInvite: json['businessInvite'] as bool? ?? false,
+    invitedWorkerName: json['invitedWorkerName'] as String?,
   );
 }
 
@@ -121,6 +123,35 @@ MatchingInsights matchingInsightsFromJson(Map<String, dynamic> json) {
     categoryWorkersAvailable: asInt(json['categoryWorkersAvailable']) ?? 0,
     generalWorkersAvailable: asInt(json['generalWorkersAvailable']) ?? 0,
     businessCategoryLabel: asString(json['businessCategoryLabel']) ?? 'Worker',
+    shiftCompletionPercent: asInt(json['shiftCompletionPercent']),
+    requestAcceptPercent: asInt(json['requestAcceptPercent']),
+    nearbyInviteActive: json['nearbyInviteActive'] as bool? ?? false,
+    nearbyInvitePendingCount: asInt(json['nearbyInvitePendingCount']) ?? 0,
+    nearbyInviteDeclinedCount: asInt(json['nearbyInviteDeclinedCount']) ?? 0,
+    nearbyInviteWorkerName: asString(json['nearbyInviteWorkerName']),
+  );
+}
+
+NearbyWorker nearbyWorkerFromJson(Map<String, dynamic> json) {
+  return NearbyWorker(
+    workerId: json['workerId'].toString(),
+    fullName: json['fullName'] as String? ?? 'Worker',
+    roleHeadline: json['roleHeadline'] as String? ?? 'Worker',
+    skillsSummary: json['skillsSummary'] as String? ?? '',
+    distanceKm: (json['distanceKm'] as num?)?.toDouble() ?? 0,
+    etaMinutes: (json['etaMinutes'] as num?)?.toInt() ?? 0,
+    ratingAvg: (json['ratingAvg'] as num?)?.toDouble() ?? 0,
+    completedShifts: (json['completedShifts'] as num?)?.toInt() ?? 0,
+    reliabilityPercent: (json['reliabilityPercent'] as num?)?.toInt() ?? 0,
+    verified: json['verified'] as bool? ?? false,
+    categoryMatch: json['categoryMatch'] as bool? ?? false,
+    openToAny: json['openToAny'] as bool? ?? false,
+    badges: (json['badges'] as List<dynamic>? ?? [])
+        .map((e) => e.toString())
+        .toList(),
+    invitePending: json['invitePending'] as bool? ?? false,
+    inviteShiftId: json['inviteShiftId']?.toString(),
+    inviteDeclined: json['inviteDeclined'] as bool? ?? false,
   );
 }
 

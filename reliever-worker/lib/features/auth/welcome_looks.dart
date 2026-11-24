@@ -129,18 +129,6 @@ class WelcomeLookBody extends StatelessWidget {
                     children: [
                       SizedBox(
                         width: double.infinity,
-                        child: FilledButton(
-                          onPressed: onGetStarted,
-                          style: FilledButton.styleFrom(
-                            backgroundColor: Colors.white,
-                            foregroundColor: AppColors.primaryDark,
-                          ),
-                          child: const Text('Get started'),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      SizedBox(
-                        width: double.infinity,
                         child: OutlinedButton(
                           onPressed: onSignIn,
                           style: OutlinedButton.styleFrom(
@@ -151,6 +139,18 @@ class WelcomeLookBody extends StatelessWidget {
                             ),
                           ),
                           child: const Text('Sign in'),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton(
+                          onPressed: onGetStarted,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: Colors.white,
+                            foregroundColor: AppColors.primaryDark,
+                          ),
+                          child: const Text('Get started'),
                         ),
                       ),
                     ],

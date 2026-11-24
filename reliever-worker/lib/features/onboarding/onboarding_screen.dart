@@ -27,6 +27,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final _nameController = TextEditingController();
   final _locationSearchController = TextEditingController();
   final Set<WorkerSkill> _skills = {};
+  final Set<HomeServiceType> _homeServices = {};
   WorkerGender _gender = WorkerGender.unspecified;
   AvailabilityStatus _availability = AvailabilityStatus.available;
   double _radiusKm = 5;
@@ -150,6 +151,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         fullName: fullName,
         skills: encodeWorkerSkills(_skills),
         preferredCategories: preferredCategoriesFromSkills(_skills),
+        preferredHomeCategories: _homeServices.toList(),
         gender: _gender,
         availabilityStatus: _availability,
         workRadiusKm: _radiusKm.round(),
@@ -259,6 +261,37 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   ..clear()
                   ..addAll(next);
               }),
+            ),
+            const SizedBox(height: 24),
+            Text(
+              'Also offer home help?',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Optional — opt into Reliever Home jobs near you.',
+              style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: HomeServiceType.values.map((type) {
+                final selected = _homeServices.contains(type);
+                return FilterChip(
+                  label: Text(type.label),
+                  selected: selected,
+                  onSelected: (value) {
+                    setState(() {
+                      if (value) {
+                        _homeServices.add(type);
+                      } else {
+                        _homeServices.remove(type);
+                      }
+                    });
+                  },
+                );
+              }).toList(),
             ),
           ],
         );

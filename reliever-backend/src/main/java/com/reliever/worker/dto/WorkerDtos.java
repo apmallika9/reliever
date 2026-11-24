@@ -26,6 +26,7 @@ public final class WorkerDtos {
             @NotBlank @Size(max = 120) String fullName,
             @Size(max = 1000) String skills,
             List<BusinessType> preferredCategories,
+            List<com.reliever.common.domain.HomeServiceType> preferredHomeCategories,
             WorkerGender gender,
             @NotNull AvailabilityStatus availabilityStatus,
             LocalTime availableUntil,
@@ -43,6 +44,7 @@ public final class WorkerDtos {
             String phone,
             String skills,
             List<BusinessType> preferredCategories,
+            List<com.reliever.common.domain.HomeServiceType> preferredHomeCategories,
             WorkerGender gender,
             AvailabilityStatus availabilityStatus,
             LocalTime availableUntil,
@@ -85,6 +87,8 @@ public final class WorkerDtos {
             String roleTitle,
             String businessName,
             BusinessType businessType,
+            com.reliever.common.domain.HomeServiceType homeServiceType,
+            boolean homeJob,
             String locality,
             LocalDate shiftDate,
             LocalTime startTime,
@@ -95,7 +99,8 @@ public final class WorkerDtos {
             boolean urgent,
             ShiftStatus status,
             Double distanceKm,
-            boolean interested
+            boolean interested,
+            boolean invited
     ) {
     }
 
@@ -104,6 +109,8 @@ public final class WorkerDtos {
             String roleTitle,
             String businessName,
             BusinessType businessType,
+            com.reliever.common.domain.HomeServiceType homeServiceType,
+            boolean homeJob,
             String addressLine,
             String locality,
             LocalDate shiftDate,
@@ -116,6 +123,7 @@ public final class WorkerDtos {
             ShiftStatus status,
             Double distanceKm,
             boolean interested,
+            boolean invited,
             Double businessLatitude,
             Double businessLongitude
     ) {

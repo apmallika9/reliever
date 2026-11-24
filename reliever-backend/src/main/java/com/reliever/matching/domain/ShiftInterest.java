@@ -16,7 +16,8 @@ public class ShiftInterest extends AuditableEntity {
 
     public enum InterestStatus {
         INTERESTED,
-        WITHDRAWN
+        WITHDRAWN,
+        INVITED
     }
 
     @Id
@@ -32,6 +33,9 @@ public class ShiftInterest extends AuditableEntity {
     @Column(nullable = false, length = 20)
     private InterestStatus status;
 
+    @Column(name = "business_invited", nullable = false)
+    private boolean businessInvited;
+
     protected ShiftInterest() {
     }
 
@@ -40,6 +44,14 @@ public class ShiftInterest extends AuditableEntity {
         this.shiftId = shiftId;
         this.workerId = workerId;
         this.status = InterestStatus.INTERESTED;
+        this.businessInvited = false;
+    }
+
+    public static ShiftInterest businessInvite(UUID shiftId, UUID workerId) {
+        ShiftInterest interest = new ShiftInterest(shiftId, workerId);
+        interest.status = InterestStatus.INVITED;
+        interest.businessInvited = true;
+        return interest;
     }
 
     public UUID getId() {
@@ -58,11 +70,20 @@ public class ShiftInterest extends AuditableEntity {
         return status;
     }
 
+    public boolean isBusinessInvited() {
+        return businessInvited;
+    }
+
     public void markInterested() {
         this.status = InterestStatus.INTERESTED;
     }
 
     public void withdraw() {
         this.status = InterestStatus.WITHDRAWN;
+    }
+
+    /** Hide this invite from Business nearby Declined / Sent state. */
+    public void clearFromNearby() {
+        this.businessInvited = false;
     }
 }

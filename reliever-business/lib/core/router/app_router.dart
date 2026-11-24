@@ -7,6 +7,7 @@ import '../../features/auth/signup_screen.dart';
 import '../../features/auth/welcome_screen.dart';
 import '../../features/home/home_screen.dart';
 import '../../features/matching/candidates_screen.dart';
+import '../../features/matching/nearby_workers_screen.dart';
 import '../../features/matching/search_progress_screen.dart';
 import '../../features/profile/edit_profile_screen.dart';
 import '../../features/profile/profile_screen.dart';
@@ -115,6 +116,10 @@ GoRouter createRouter() {
           final id = state.pathParameters['id']!;
           return CandidatesScreen(shiftId: id);
         },
+      ),
+      GoRoute(
+        path: AppRoutes.nearbyWorkers,
+        builder: (context, state) => const NearbyWorkersScreen(),
       ),
       GoRoute(
         path: AppRoutes.shiftDetail,

@@ -17,4 +17,8 @@ public interface ShiftInterestRepository extends JpaRepository<ShiftInterest, UU
     List<ShiftInterest> findByWorkerIdAndStatusOrderByCreatedAtDesc(UUID workerId, InterestStatus status);
 
     List<ShiftInterest> findByWorkerIdOrderByCreatedAtDesc(UUID workerId);
+
+    List<ShiftInterest> findByShiftIdIn(List<UUID> shiftIds);
+
+    List<ShiftInterest> findByBusinessInvitedTrueAndShiftIdIn(List<UUID> shiftIds);
 }

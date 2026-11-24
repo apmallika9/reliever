@@ -181,4 +181,11 @@ public class FcmClient {
         data.put("shiftId", shiftId);
         return data;
     }
+
+    public static Map<String, String> inviteData(String shiftId) {
+        Map<String, String> data = new HashMap<>();
+        data.put("type", "WORKER_INVITED");
+        data.put("shiftId", shiftId);
+        return data;
+    }
 }

@@ -12,6 +12,8 @@ public interface ShiftRepository extends JpaRepository<Shift, UUID> {
 
     List<Shift> findByBusinessIdOrderByCreatedAtDesc(UUID businessId);
 
+    List<Shift> findByHomeIdOrderByCreatedAtDesc(UUID homeId);
+
     List<Shift> findByStatusInOrderByCreatedAtDesc(Collection<ShiftStatus> statuses);
 
     List<Shift> findByAssignedWorkerIdOrderByCreatedAtDesc(UUID workerId);

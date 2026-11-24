@@ -9,6 +9,7 @@ import '../../core/router/app_routes.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/models.dart';
 import '../../widgets/worker_badges.dart';
+import '../../widgets/worker_details_sheet.dart';
 
 ButtonStyle get _assignButtonStyle => FilledButton.styleFrom(
       minimumSize: const Size(0, 48),
@@ -65,6 +66,15 @@ class _CandidatesScreenState extends State<CandidatesScreen> {
         setState(() => _loading = false);
       }
     }
+  }
+
+  Future<void> _openDetails(WorkerCandidate worker) {
+    return showWorkerDetailsSheet(
+      context: context,
+      worker: WorkerDetailsView.fromCandidate(worker),
+      actionLabel: 'Assign',
+      onAction: () => _assign(worker),
+    );
   }
 
   Future<void> _assign(WorkerCandidate worker) async {
@@ -188,6 +198,8 @@ class _CandidatesScreenState extends State<CandidatesScreen> {
                                     padding: const EdgeInsets.only(bottom: 12),
                                     child: _CandidateTile(
                                       candidate: candidate,
+                                      onOpenDetails: () =>
+                                          _openDetails(candidate),
                                       onAssign: () => _assign(candidate),
                                     ),
                                   ),
@@ -206,10 +218,12 @@ class _CandidatesScreenState extends State<CandidatesScreen> {
 class _CandidateTile extends StatelessWidget {
   const _CandidateTile({
     required this.candidate,
+    required this.onOpenDetails,
     required this.onAssign,
   });
 
   final WorkerCandidate candidate;
+  final VoidCallback onOpenDetails;
   final VoidCallback onAssign;
 
   @override
@@ -218,87 +232,95 @@ class _CandidateTile extends StatelessWidget {
     final score = candidate.reliabilityScore;
 
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                CircleAvatar(
-                  radius: 24,
-                  backgroundColor: AppColors.primary.withValues(alpha: 0.12),
-                  child: Text(
-                    initial,
-                    style: const TextStyle(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.bold,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onOpenDetails,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CircleAvatar(
+                    radius: 24,
+                    backgroundColor: AppColors.primary.withValues(alpha: 0.12),
+                    child: Text(
+                      initial,
+                      style: const TextStyle(
+                        color: AppColors.primary,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Wrap(
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 6,
-                        children: [
-                          Text(
-                            candidate.name,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w600,
-                              fontSize: 16,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 6,
+                          children: [
+                            Text(
+                              candidate.name,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 16,
+                              ),
                             ),
+                            if (candidate.isVerified)
+                              const Icon(
+                                Icons.verified,
+                                size: 16,
+                                color: AppColors.primary,
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${candidate.rating.toStringAsFixed(1)} ★ · '
+                          '${candidate.completedShifts} shifts · '
+                          '${candidate.distanceKm.toStringAsFixed(1)} km',
+                          style: const TextStyle(
+                            color: AppColors.textSecondary,
+                            fontSize: 13,
                           ),
-                          if (candidate.isVerified)
-                            const Icon(
-                              Icons.verified,
-                              size: 16,
-                              color: AppColors.primary,
-                            ),
+                        ),
+                        if (candidate.badges.isNotEmpty ||
+                            candidate.completedShifts > 0) ...[
+                          const SizedBox(height: 8),
+                          WorkerBadgeChips(
+                            compact: true,
+                            badges: candidate.badges.isNotEmpty
+                                ? badgesFromCodes(candidate.badges)
+                                : computeWorkerBadges(
+                                    ratingAvg: candidate.rating,
+                                    completedShifts: candidate.completedShifts,
+                                    verified: candidate.isVerified,
+                                  ),
+                          ),
                         ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        '${candidate.rating.toStringAsFixed(1)} ★ · '
-                        '${candidate.completedShifts} shifts · '
-                        '${candidate.distanceKm.toStringAsFixed(1)} km',
-                        style: const TextStyle(
-                          color: AppColors.textSecondary,
-                          fontSize: 13,
-                        ),
-                      ),
-                      if (candidate.badges.isNotEmpty ||
-                          candidate.completedShifts > 0) ...[
-                        const SizedBox(height: 8),
-                        WorkerBadgeChips(
-                          compact: true,
-                          badges: candidate.badges.isNotEmpty
-                              ? badgesFromCodes(candidate.badges)
-                              : computeWorkerBadges(
-                                  ratingAvg: candidate.rating,
-                                  completedShifts: candidate.completedShifts,
-                                  verified: candidate.isVerified,
-                                ),
-                        ),
                       ],
-                    ],
+                    ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            _ReliabilityBadge(score: score),
-            const SizedBox(height: 14),
-            FilledButton(
-              style: _assignButtonStyle,
-              onPressed: onAssign,
-              child: const Text('Assign'),
-            ),
-          ],
+                  Icon(
+                    Icons.chevron_right,
+                    color: AppColors.textSecondary.withValues(alpha: 0.7),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              _ReliabilityBadge(score: score),
+              const SizedBox(height: 14),
+              FilledButton(
+                style: _assignButtonStyle,
+                onPressed: onAssign,
+                child: const Text('Assign'),
+              ),
+            ],
+          ),
         ),
       ),
     );

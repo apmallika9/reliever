@@ -57,7 +57,9 @@ bool isShiftClosedForOpenList(
   DateTime endTime, [
   DateTime? now,
 ]) {
-  if (status == ShiftStatus.completed || status == ShiftStatus.cancelled) {
+  if (status == ShiftStatus.completed ||
+      status == ShiftStatus.cancelled ||
+      status == ShiftStatus.expired) {
     return true;
   }
   final n = now ?? DateTime.now();

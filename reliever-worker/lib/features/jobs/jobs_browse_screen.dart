@@ -252,7 +252,7 @@ class JobListCard extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '${job.businessType.label} · ${job.businessName}',
+                          '${job.businessType?.label ?? 'Home'} · ${job.businessName}',
                           style: const TextStyle(
                             color: AppColors.textSecondary,
                             fontSize: 13,

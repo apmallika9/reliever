@@ -56,7 +56,8 @@ enum ShiftStatus {
   enRoute('Worker en route'),
   checkedIn('Worker checked in'),
   completed('Completed'),
-  cancelled('Cancelled');
+  cancelled('Cancelled'),
+  expired('Expired');
 
   const ShiftStatus(this.label);
   final String label;
@@ -135,6 +136,8 @@ class Shift {
     this.lateArrival = false,
     this.workerRatingStars,
     this.businessRatingStars,
+    this.businessInvite = false,
+    this.invitedWorkerName,
   });
 
   final String id;
@@ -160,6 +163,8 @@ class Shift {
   final bool lateArrival;
   final int? workerRatingStars;
   final int? businessRatingStars;
+  final bool businessInvite;
+  final String? invitedWorkerName;
 
   Duration get duration => endTime.difference(startTime);
 
@@ -182,6 +187,8 @@ class Shift {
     bool? lateArrival,
     int? workerRatingStars,
     int? businessRatingStars,
+    bool? businessInvite,
+    String? invitedWorkerName,
   }) {
     return Shift(
       id: id,
@@ -208,6 +215,8 @@ class Shift {
       lateArrival: lateArrival ?? this.lateArrival,
       workerRatingStars: workerRatingStars ?? this.workerRatingStars,
       businessRatingStars: businessRatingStars ?? this.businessRatingStars,
+      businessInvite: businessInvite ?? this.businessInvite,
+      invitedWorkerName: invitedWorkerName ?? this.invitedWorkerName,
     );
   }
 }
@@ -239,6 +248,12 @@ class MatchingInsights {
     this.categoryWorkersAvailable = 0,
     this.generalWorkersAvailable = 0,
     this.businessCategoryLabel = 'Worker',
+    this.shiftCompletionPercent,
+    this.requestAcceptPercent,
+    this.nearbyInviteActive = false,
+    this.nearbyInvitePendingCount = 0,
+    this.nearbyInviteDeclinedCount = 0,
+    this.nearbyInviteWorkerName,
   });
 
   final int? estimatedArrivalMinutes;
@@ -254,6 +269,50 @@ class MatchingInsights {
   final int categoryWorkersAvailable;
   final int generalWorkersAvailable;
   final String businessCategoryLabel;
+  final int? shiftCompletionPercent;
+  final int? requestAcceptPercent;
+  final bool nearbyInviteActive;
+  final int nearbyInvitePendingCount;
+  final int nearbyInviteDeclinedCount;
+  final String? nearbyInviteWorkerName;
+}
+
+class NearbyWorker {
+  const NearbyWorker({
+    required this.workerId,
+    required this.fullName,
+    required this.roleHeadline,
+    this.skillsSummary = '',
+    required this.distanceKm,
+    required this.etaMinutes,
+    required this.ratingAvg,
+    required this.completedShifts,
+    required this.reliabilityPercent,
+    required this.verified,
+    required this.categoryMatch,
+    this.openToAny = false,
+    this.badges = const [],
+    this.invitePending = false,
+    this.inviteShiftId,
+    this.inviteDeclined = false,
+  });
+
+  final String workerId;
+  final String fullName;
+  final String roleHeadline;
+  final String skillsSummary;
+  final double distanceKm;
+  final int etaMinutes;
+  final double ratingAvg;
+  final int completedShifts;
+  final int reliabilityPercent;
+  final bool verified;
+  final bool categoryMatch;
+  final bool openToAny;
+  final List<String> badges;
+  final bool invitePending;
+  final String? inviteShiftId;
+  final bool inviteDeclined;
 }
 
 class SearchProgress {

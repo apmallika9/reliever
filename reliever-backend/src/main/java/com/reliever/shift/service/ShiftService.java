@@ -352,6 +352,21 @@ public class ShiftService {
                 ? PaymentStatus.PENDING
                 : shift.getPaymentStatus();
 
+        List<ShiftInterest> businessInvites = shiftInterestRepository
+                .findByBusinessInvitedTrueAndShiftIdIn(List.of(shift.getId()));
+        boolean businessInvite = !businessInvites.isEmpty();
+        String invitedWorkerName = null;
+        if (businessInvite) {
+            UUID invitedWorkerId = businessInvites.stream()
+                    .filter(interest -> interest.getStatus() == InterestStatus.INVITED)
+                    .map(ShiftInterest::getWorkerId)
+                    .findFirst()
+                    .orElseGet(() -> businessInvites.get(0).getWorkerId());
+            invitedWorkerName = userRepository.findById(invitedWorkerId)
+                    .map(User::getFullName)
+                    .orElse(null);
+        }
+
         return new ShiftResponse(
                 shift.getId(),
                 business.getId(),
@@ -376,7 +391,9 @@ public class ShiftService {
                 paymentStatus,
                 shift.isLateArrival(),
                 shift.getWorkerRatingStars(),
-                shift.getBusinessRatingStars()
+                shift.getBusinessRatingStars(),
+                businessInvite,
+                invitedWorkerName
         );
     }
 }

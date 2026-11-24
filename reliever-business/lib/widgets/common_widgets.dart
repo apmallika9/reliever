@@ -43,6 +43,7 @@ class ShiftStatusChip extends StatelessWidget {
       ShiftStatus.checkedIn => (AppColors.primaryDark, const Color(0xFFD4EBE2)),
       ShiftStatus.completed => (AppColors.primaryDark, const Color(0xFFD4EBE2)),
       ShiftStatus.cancelled => (AppColors.urgent, AppColors.urgentSoft),
+      ShiftStatus.expired => (AppColors.urgent, AppColors.urgentSoft),
     };
 
     return Container(

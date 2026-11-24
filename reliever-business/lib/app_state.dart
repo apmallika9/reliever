@@ -305,6 +305,47 @@ class AppState extends ChangeNotifier {
     return _shiftRepository.getSearchProgress(shiftId);
   }
 
+  Future<List<NearbyWorker>> listNearbyWorkers({String sort = 'ETA'}) {
+    return _shiftRepository.listNearbyWorkers(sort: sort);
+  }
+
+  Future<({String shiftId, String message})> inviteNearbyWorker({
+    required String workerId,
+    required int payInr,
+    required DateTime shiftDate,
+    required DateTime startTime,
+    required DateTime endTime,
+    String? notes,
+  }) async {
+    final result = await _shiftRepository.inviteWorker(
+      workerId: workerId,
+      payInr: payInr,
+      shiftDate: shiftDate,
+      startTime: startTime,
+      endTime: endTime,
+      notes: notes,
+    );
+    await refreshShifts();
+    await refreshMatchingInsights();
+    return result;
+  }
+
+  Future<Shift> getShift(String shiftId) {
+    return _shiftRepository.getShift(shiftId);
+  }
+
+  Future<void> cancelNearbyInvite(String shiftId) async {
+    await _shiftRepository.cancelInvite(shiftId);
+    await refreshShifts();
+    await refreshMatchingInsights();
+  }
+
+  Future<void> cancelEntireNearbyRequest() async {
+    await _shiftRepository.cancelEntireInviteRequest();
+    await refreshShifts();
+    await refreshMatchingInsights();
+  }
+
   Future<Shift> assignWorker(String shiftId, WorkerCandidate worker) async {
     _setLoading(true);
     try {

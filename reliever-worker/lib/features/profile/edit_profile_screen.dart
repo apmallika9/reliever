@@ -26,6 +26,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   late final TextEditingController _nameController;
   late final TextEditingController _locationSearchController;
   late Set<WorkerSkill> _skills;
+  late Set<HomeServiceType> _homeServices;
   late WorkerGender _gender;
   late AvailabilityStatus _availability;
   late double _radiusKm;
@@ -59,6 +60,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final p = appState.profile;
     _nameController = TextEditingController(text: p?.fullName ?? '');
     _skills = parseWorkerSkills(p?.skills ?? '');
+    _homeServices = {...(p?.preferredHomeCategories ?? const <HomeServiceType>[])};
     _gender = p?.gender ?? WorkerGender.unspecified;
     _availability = p?.availabilityStatus ?? AvailabilityStatus.available;
     _radiusKm = (p?.workRadiusKm ?? 5).toDouble();
@@ -206,6 +208,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         fullName: name,
         skills: encodeWorkerSkills(_skills),
         preferredCategories: preferredCategoriesFromSkills(_skills),
+        preferredHomeCategories: _homeServices.toList(),
         gender: _gender,
         availabilityStatus: _availability,
         workRadiusKm: _radiusKm.round(),
@@ -424,6 +427,32 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 ..clear()
                 ..addAll(next);
             }),
+          ),
+          const SizedBox(height: 20),
+          Text(
+            'Home help (optional)',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: HomeServiceType.values.map((type) {
+              final selected = _homeServices.contains(type);
+              return FilterChip(
+                label: Text(type.label),
+                selected: selected,
+                onSelected: (value) {
+                  setState(() {
+                    if (value) {
+                      _homeServices.add(type);
+                    } else {
+                      _homeServices.remove(type);
+                    }
+                  });
+                },
+              );
+            }).toList(),
           ),
           const SizedBox(height: 20),
           DropdownButtonFormField<WorkerGender>(

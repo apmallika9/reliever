@@ -67,7 +67,9 @@ public final class ShiftDtos {
             PaymentStatus paymentStatus,
             boolean lateArrival,
             Integer workerRatingStars,
-            Integer businessRatingStars
+            Integer businessRatingStars,
+            boolean businessInvite,
+            String invitedWorkerName
     ) {
     }
 

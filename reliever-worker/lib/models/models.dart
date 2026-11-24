@@ -11,6 +11,28 @@ enum BusinessType {
   final String label;
 }
 
+enum HomeServiceType {
+  cooking('Cooking'),
+  cleaning('Cleaning'),
+  elderlyCare('Elderly care'),
+  childcare('Childcare'),
+  errands('Errands'),
+  plumbing('Plumbing'),
+  electrician('Electrician'),
+  applianceRepair('Appliance repair'),
+  pestControl('Pest control'),
+  laundry('Laundry'),
+  gardening('Gardening'),
+  solarRepair('Solar repair'),
+  stoveRepair('Stove repair'),
+  sofaCleaning('Sofa cleaning'),
+  carCleaning('Car cleaning'),
+  sumpTankCleaning('Sump & tank cleaning');
+
+  const HomeServiceType(this.label);
+  final String label;
+}
+
 enum WorkerGender {
   male('Male'),
   female('Female'),
@@ -48,7 +70,8 @@ enum ShiftStatus {
   enRoute('En route'),
   checkedIn('Checked in'),
   completed('Completed'),
-  cancelled('Cancelled');
+  cancelled('Cancelled'),
+  expired('Expired');
 
   const ShiftStatus(this.label);
   final String label;
@@ -70,6 +93,7 @@ class WorkerProfile {
     required this.phone,
     required this.skills,
     required this.preferredCategories,
+    this.preferredHomeCategories = const [],
     required this.gender,
     required this.availabilityStatus,
     required this.ratingAvg,
@@ -90,6 +114,7 @@ class WorkerProfile {
   final String phone;
   final String skills;
   final List<BusinessType> preferredCategories;
+  final List<HomeServiceType> preferredHomeCategories;
   final WorkerGender gender;
   final AvailabilityStatus availabilityStatus;
   final double ratingAvg;
@@ -124,7 +149,9 @@ class JobCard {
     required this.id,
     required this.roleTitle,
     required this.businessName,
-    required this.businessType,
+    this.businessType,
+    this.homeServiceType,
+    this.homeJob = false,
     required this.locality,
     required this.shiftDate,
     required this.startTime,
@@ -135,13 +162,16 @@ class JobCard {
     required this.urgent,
     required this.status,
     required this.interested,
+    this.invited = false,
     this.distanceKm,
   });
 
   final String id;
   final String roleTitle;
   final String businessName;
-  final BusinessType businessType;
+  final BusinessType? businessType;
+  final HomeServiceType? homeServiceType;
+  final bool homeJob;
   final String locality;
   final DateTime shiftDate;
   final DateTime startTime;
@@ -152,6 +182,7 @@ class JobCard {
   final bool urgent;
   final ShiftStatus status;
   final bool interested;
+  final bool invited;
   final double? distanceKm;
 
   Duration get duration => endTime.difference(startTime);
@@ -162,7 +193,9 @@ class JobDetail extends JobCard {
     required super.id,
     required super.roleTitle,
     required super.businessName,
-    required super.businessType,
+    super.businessType,
+    super.homeServiceType,
+    super.homeJob = false,
     required super.locality,
     required super.shiftDate,
     required super.startTime,
@@ -173,6 +206,7 @@ class JobDetail extends JobCard {
     required super.urgent,
     required super.status,
     required super.interested,
+    super.invited = false,
     super.distanceKm,
     required this.addressLine,
     this.businessLatitude,
@@ -189,7 +223,7 @@ class MyShift {
     required this.id,
     required this.roleTitle,
     required this.businessName,
-    required this.businessType,
+    this.businessType,
     required this.locality,
     required this.shiftDate,
     required this.startTime,
@@ -207,7 +241,7 @@ class MyShift {
   final String id;
   final String roleTitle;
   final String businessName;
-  final BusinessType businessType;
+  final BusinessType? businessType;
   final String locality;
   final DateTime shiftDate;
   final DateTime startTime;
@@ -225,8 +259,51 @@ class MyShift {
       workerRelation.toUpperCase() == 'ASSIGNED' &&
       (status == ShiftStatus.assigned ||
           status == ShiftStatus.enRoute ||
-          status == ShiftStatus.checkedIn ||
-          (status == ShiftStatus.completed && businessRatingStars == null));
+          status == ShiftStatus.checkedIn);
+
+  bool get needsShopRating =>
+      status == ShiftStatus.completed && businessRatingStars == null;
+
+  MyShift copyWith({
+    String? id,
+    String? roleTitle,
+    String? businessName,
+    BusinessType? businessType,
+    String? locality,
+    DateTime? shiftDate,
+    DateTime? startTime,
+    DateTime? endTime,
+    int? payInr,
+    bool? urgent,
+    ShiftStatus? status,
+    String? workerRelation,
+    String? paymentStatus,
+    bool? lateArrival,
+    int? businessRatingStars,
+    int? workerRatingStars,
+    bool clearBusinessRating = false,
+  }) {
+    return MyShift(
+      id: id ?? this.id,
+      roleTitle: roleTitle ?? this.roleTitle,
+      businessName: businessName ?? this.businessName,
+      businessType: businessType ?? this.businessType,
+      locality: locality ?? this.locality,
+      shiftDate: shiftDate ?? this.shiftDate,
+      startTime: startTime ?? this.startTime,
+      endTime: endTime ?? this.endTime,
+      payInr: payInr ?? this.payInr,
+      urgent: urgent ?? this.urgent,
+      status: status ?? this.status,
+      workerRelation: workerRelation ?? this.workerRelation,
+      paymentStatus: paymentStatus ?? this.paymentStatus,
+      lateArrival: lateArrival ?? this.lateArrival,
+      businessRatingStars: clearBusinessRating
+          ? null
+          : (businessRatingStars ?? this.businessRatingStars),
+      workerRatingStars: workerRatingStars ?? this.workerRatingStars,
+    );
+  }
 }
 
 class JobFilters {

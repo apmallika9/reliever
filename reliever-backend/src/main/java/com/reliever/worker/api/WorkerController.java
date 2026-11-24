@@ -34,10 +34,16 @@ public class WorkerController {
 
     private final WorkerService workerService;
     private final WorkerMediaService workerMediaService;
+    private final com.reliever.matching.service.WorkerInviteService workerInviteService;
 
-    public WorkerController(WorkerService workerService, WorkerMediaService workerMediaService) {
+    public WorkerController(
+            WorkerService workerService,
+            WorkerMediaService workerMediaService,
+            com.reliever.matching.service.WorkerInviteService workerInviteService
+    ) {
         this.workerService = workerService;
         this.workerMediaService = workerMediaService;
+        this.workerInviteService = workerInviteService;
     }
 
     @GetMapping("/profile")
@@ -102,6 +108,22 @@ public class WorkerController {
     @PostMapping("/jobs/{shiftId}/interest")
     public JobDetailResponse expressInterest(@PathVariable UUID shiftId) {
         return workerService.expressInterest(shiftId);
+    }
+
+    @PostMapping("/jobs/{shiftId}/invite/accept")
+    public JobDetailResponse acceptInvite(@PathVariable UUID shiftId) {
+        workerInviteService.acceptInvite(shiftId);
+        return workerService.getJob(shiftId);
+    }
+
+    @PostMapping("/jobs/{shiftId}/invite/decline")
+    public JobDetailResponse declineInvite(@PathVariable UUID shiftId) {
+        return workerService.declineJob(shiftId);
+    }
+
+    @PostMapping("/jobs/{shiftId}/decline")
+    public JobDetailResponse declineJob(@PathVariable UUID shiftId) {
+        return workerService.declineJob(shiftId);
     }
 
     @DeleteMapping("/jobs/{shiftId}/interest")

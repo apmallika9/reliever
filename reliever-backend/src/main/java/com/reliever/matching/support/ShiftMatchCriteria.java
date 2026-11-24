@@ -1,8 +1,10 @@
 package com.reliever.matching.support;
 
 import com.reliever.common.domain.GenderPreference;
+import com.reliever.common.domain.HomeServiceType;
 import com.reliever.common.domain.BusinessType;
 import com.reliever.business.domain.Business;
+import com.reliever.home.domain.HomeProfile;
 import com.reliever.shift.domain.Shift;
 import com.reliever.worker.domain.AvailabilityStatus;
 import com.reliever.worker.domain.WorkerGender;
@@ -115,6 +117,48 @@ public final class ShiftMatchCriteria {
             }
         }
         return result;
+    }
+
+    public static Set<HomeServiceType> decodeHomeCategories(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return Set.of();
+        }
+        Set<HomeServiceType> result = new HashSet<>();
+        for (String part : raw.split(",")) {
+            String value = part.trim().toUpperCase(Locale.ROOT);
+            if (value.isEmpty()) {
+                continue;
+            }
+            try {
+                result.add(HomeServiceType.valueOf(value));
+            } catch (IllegalArgumentException ignored) {
+                // skip unknown
+            }
+        }
+        return result;
+    }
+
+    public static boolean matchesForHomeNotify(WorkerProfile profile, HomeProfile home, Shift shift) {
+        if (profile == null || home == null || shift == null || shift.getHomeServiceType() == null) {
+            return false;
+        }
+        if (!availabilityAllows(profile.getAvailabilityStatus(), shift.isUrgent())) {
+            return false;
+        }
+        Set<HomeServiceType> preferred = decodeHomeCategories(profile.getPreferredHomeCategories());
+        if (preferred.isEmpty() || !preferred.contains(shift.getHomeServiceType())) {
+            return false;
+        }
+        if (!genderAllows(shift.getGenderPreference(), profile.getGender())) {
+            return false;
+        }
+        Double distance = distanceKm(
+                profile.getLatitude(),
+                profile.getLongitude(),
+                home.getLatitude(),
+                home.getLongitude()
+        );
+        return distance != null && distance <= profile.getWorkRadiusKm();
     }
 
     /** Haversine distance in km; null if any coordinate missing. */

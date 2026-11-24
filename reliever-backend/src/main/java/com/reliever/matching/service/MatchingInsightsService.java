@@ -27,6 +27,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
@@ -69,6 +70,7 @@ public class MatchingInsightsService {
         ArrivalInsight arrival = computeArrivalInsight(activeShifts, business, workers);
         MatchInsight match = computeMatchInsight(activeShifts, business, workers);
         ShopVicinityInsight vicinity = computeShopVicinityInsight(business, workers);
+        NearbyInviteInsight nearbyInvite = computeNearbyInviteInsight(shifts);
 
         return new MatchingInsightsResponse(
                 arrival.minutes(),
@@ -83,8 +85,107 @@ public class MatchingInsightsService {
                 vicinity.averageArrivalMinutes(),
                 vicinity.categoryWorkersAvailable(),
                 vicinity.generalWorkersAvailable(),
-                vicinity.businessCategoryLabel()
+                vicinity.businessCategoryLabel(),
+                computeShiftCompletionPercent(shifts),
+                computeRequestAcceptPercent(shifts),
+                nearbyInvite.active(),
+                nearbyInvite.pendingCount(),
+                nearbyInvite.declinedCount(),
+                nearbyInvite.workerName()
         );
+    }
+
+    private NearbyInviteInsight computeNearbyInviteInsight(List<Shift> shifts) {
+        if (shifts.isEmpty()) {
+            return NearbyInviteInsight.EMPTY;
+        }
+        List<java.util.UUID> shiftIds = shifts.stream().map(Shift::getId).toList();
+        List<com.reliever.matching.domain.ShiftInterest> invites =
+                shiftInterestRepository.findByBusinessInvitedTrueAndShiftIdIn(shiftIds);
+        if (invites.isEmpty()) {
+            return NearbyInviteInsight.EMPTY;
+        }
+
+        java.util.Map<java.util.UUID, Shift> byId = shifts.stream()
+                .collect(Collectors.toMap(Shift::getId, Function.identity(), (a, b) -> a));
+
+        int pending = 0;
+        java.util.UUID pendingWorkerId = null;
+        java.util.Set<java.util.UUID> pendingWorkerIds = new java.util.HashSet<>();
+
+        for (com.reliever.matching.domain.ShiftInterest invite : invites) {
+            Shift shift = byId.get(invite.getShiftId());
+            if (invite.getStatus() == InterestStatus.INVITED
+                    && shift != null
+                    && (shift.getStatus() == ShiftStatus.MATCHING || shift.getStatus() == ShiftStatus.POSTED)) {
+                pending++;
+                pendingWorkerIds.add(invite.getWorkerId());
+                if (pendingWorkerId == null) {
+                    pendingWorkerId = invite.getWorkerId();
+                }
+            }
+        }
+
+        int declinedVisible = 0;
+        for (com.reliever.matching.domain.ShiftInterest invite : invites) {
+            if (invite.getStatus() == InterestStatus.WITHDRAWN
+                    && !pendingWorkerIds.contains(invite.getWorkerId())) {
+                declinedVisible++;
+            }
+        }
+
+        String workerName = null;
+        if (pendingWorkerId != null) {
+            workerName = userRepository.findById(pendingWorkerId).map(User::getFullName).orElse(null);
+        }
+
+        boolean active = pending > 0 || declinedVisible > 0;
+        return new NearbyInviteInsight(active, pending, declinedVisible, workerName);
+    }
+
+    private Integer computeShiftCompletionPercent(List<Shift> shifts) {
+        int completed = 0;
+        int cancelled = 0;
+        for (Shift shift : shifts) {
+            if (shift.getStatus() == ShiftStatus.COMPLETED) {
+                completed++;
+            } else if (shift.getStatus() == ShiftStatus.CANCELLED
+                    || shift.getStatus() == ShiftStatus.EXPIRED) {
+                cancelled++;
+            }
+        }
+        int closed = completed + cancelled;
+        if (closed == 0) {
+            return null;
+        }
+        return (int) Math.round((completed * 100.0) / closed);
+    }
+
+    private Integer computeRequestAcceptPercent(List<Shift> shifts) {
+        if (shifts.isEmpty()) {
+            return null;
+        }
+        List<java.util.UUID> shiftIds = shifts.stream().map(Shift::getId).toList();
+        List<com.reliever.matching.domain.ShiftInterest> invites =
+                shiftInterestRepository.findByBusinessInvitedTrueAndShiftIdIn(shiftIds);
+        int accepted = 0;
+        int declined = 0;
+        for (com.reliever.matching.domain.ShiftInterest invite : invites) {
+            if (invite.getStatus() == InterestStatus.WITHDRAWN) {
+                declined++;
+            } else if (invite.getStatus() == InterestStatus.INTERESTED
+                    || invite.getStatus() == InterestStatus.INVITED) {
+                // Count accepted only after leave pending; pending ignored for rate.
+                if (invite.getStatus() == InterestStatus.INTERESTED) {
+                    accepted++;
+                }
+            }
+        }
+        int resolved = accepted + declined;
+        if (resolved == 0) {
+            return null;
+        }
+        return (int) Math.round((accepted * 100.0) / resolved);
     }
 
     private ShopVicinityInsight computeShopVicinityInsight(Business business, List<WorkerProfile> workers) {
@@ -220,7 +321,8 @@ public class MatchingInsightsService {
     }
 
     private boolean isActiveShift(Shift shift, LocalDateTime now) {
-        if (shift.getStatus() == ShiftStatus.COMPLETED || shift.getStatus() == ShiftStatus.CANCELLED) {
+        if (shift.getStatus() == ShiftStatus.COMPLETED || shift.getStatus() == ShiftStatus.CANCELLED
+                || shift.getStatus() == ShiftStatus.EXPIRED) {
             return false;
         }
         if (isOpenForMatching(shift)) {
@@ -298,5 +400,14 @@ public class MatchingInsightsService {
             int generalWorkersAvailable,
             String businessCategoryLabel
     ) {
+    }
+
+    private record NearbyInviteInsight(
+            boolean active,
+            int pendingCount,
+            int declinedCount,
+            String workerName
+    ) {
+        static final NearbyInviteInsight EMPTY = new NearbyInviteInsight(false, 0, 0, null);
     }
 }

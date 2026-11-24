@@ -11,4 +11,5 @@ abstract final class AppRoutes {
   static const shiftDetail = '/shifts/:id';
   static const searchProgress = '/shifts/:id/searching';
   static const candidates = '/shifts/:id/candidates';
+  static const nearbyWorkers = '/nearby-workers';
 }

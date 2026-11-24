@@ -7,5 +7,6 @@ public enum ShiftStatus {
     EN_ROUTE,
     CHECKED_IN,
     COMPLETED,
-    CANCELLED
+    CANCELLED,
+    EXPIRED
 }

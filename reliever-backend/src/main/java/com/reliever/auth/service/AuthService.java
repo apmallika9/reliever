@@ -16,6 +16,7 @@ import com.reliever.common.security.AuthenticatedUser;
 import com.reliever.common.security.JwtService;
 import com.reliever.config.RelieverProperties;
 import com.reliever.business.repository.BusinessRepository;
+import com.reliever.home.repository.HomeProfileRepository;
 import com.reliever.worker.repository.WorkerProfileRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -37,6 +38,7 @@ public class AuthService {
     private final UserRepository userRepository;
     private final BusinessRepository businessRepository;
     private final WorkerProfileRepository workerProfileRepository;
+    private final HomeProfileRepository homeProfileRepository;
     private final OtpStore otpStore;
     private final OtpDeliveryService otpDeliveryService;
     private final JwtService jwtService;
@@ -47,6 +49,7 @@ public class AuthService {
             UserRepository userRepository,
             BusinessRepository businessRepository,
             WorkerProfileRepository workerProfileRepository,
+            HomeProfileRepository homeProfileRepository,
             OtpStore otpStore,
             OtpDeliveryService otpDeliveryService,
             JwtService jwtService,
@@ -55,6 +58,7 @@ public class AuthService {
         this.userRepository = userRepository;
         this.businessRepository = businessRepository;
         this.workerProfileRepository = workerProfileRepository;
+        this.homeProfileRepository = homeProfileRepository;
         this.otpStore = otpStore;
         this.otpDeliveryService = otpDeliveryService;
         this.jwtService = jwtService;
@@ -143,11 +147,16 @@ public class AuthService {
             );
         }
 
+        if (!user.isVerified()) {
+            user.setVerified(true);
+        }
+
         AuthenticatedUser principal = new AuthenticatedUser(user.getId(), user.getPhone(), user.getRole());
         String token = jwtService.generateAccessToken(principal);
         boolean onboardingComplete = switch (user.getRole()) {
             case OWNER -> businessRepository.existsByOwnerId(user.getId());
             case WORKER -> workerProfileRepository.existsByUserId(user.getId());
+            case HOME -> homeProfileRepository.existsByUserId(user.getId());
         };
 
         return new AuthResponse(

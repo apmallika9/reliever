@@ -23,6 +23,7 @@ class WorkerRepository {
     required String fullName,
     required String skills,
     required List<BusinessType> preferredCategories,
+    List<HomeServiceType> preferredHomeCategories = const [],
     required WorkerGender gender,
     required AvailabilityStatus availabilityStatus,
     required int workRadiusKm,
@@ -40,6 +41,8 @@ class WorkerRepository {
         'skills': skills,
         'preferredCategories':
             preferredCategories.map(businessTypeToApi).toList(),
+        'preferredHomeCategories':
+            preferredHomeCategories.map(homeServiceTypeToApi).toList(),
         'gender': workerGenderToApi(gender),
         'availabilityStatus': availabilityToApi(availabilityStatus),
         'availableUntil': localTimeMinutesToApi(availableUntilMinutes),
@@ -179,6 +182,24 @@ class WorkerRepository {
     );
     return jobDetailFromJson(json);
   }
+
+  Future<JobDetail> acceptInvite(String shiftId) async {
+    final json = await _apiClient.post(
+      '/worker/jobs/$shiftId/invite/accept',
+      authenticated: true,
+    );
+    return jobDetailFromJson(json);
+  }
+
+  Future<JobDetail> declineInvite(String shiftId) async {
+    final json = await _apiClient.post(
+      '/worker/jobs/$shiftId/decline',
+      authenticated: true,
+    );
+    return jobDetailFromJson(json);
+  }
+
+  Future<JobDetail> declineJob(String shiftId) => declineInvite(shiftId);
 
   Future<JobDetail> withdrawInterest(String shiftId) async {
     await _apiClient.delete(

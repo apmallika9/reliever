@@ -150,10 +150,18 @@ class _HomeScreenState extends State<HomeScreen> {
     final online = _isOnline;
     final openMyShifts = _openMyShifts;
     final completedMyShifts = _completedMyShifts;
-    final activeCandidates =
-        appState.myShifts.where((s) => s.isActiveAssignment);
+    final activeCandidates = appState.myShifts.where(
+      (s) =>
+          s.isActiveAssignment &&
+          s.status != ShiftStatus.completed &&
+          s.status != ShiftStatus.expired &&
+          s.status != ShiftStatus.cancelled,
+    );
     final activeShift =
         activeCandidates.isEmpty ? null : activeCandidates.first;
+    final pendingRate = appState.myShifts
+        .where((s) => s.needsShopRating)
+        .toList();
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -196,6 +204,12 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
             if (activeShift != null) ...[
               FadeSlideIn(child: ActiveShiftCard(shift: activeShift)),
+              const SizedBox(height: 20),
+            ],
+            if (pendingRate.isNotEmpty) ...[
+              FadeSlideIn(
+                child: _PendingRateCard(shift: pendingRate.first),
+              ),
               const SizedBox(height: 20),
             ],
             FadeSlideIn(
@@ -457,6 +471,136 @@ class _ShiftsEmptyState extends StatelessWidget {
           color: AppColors.textSecondary,
           height: 1.4,
         ),
+      ),
+    );
+  }
+}
+
+class _PendingRateCard extends StatefulWidget {
+  const _PendingRateCard({required this.shift});
+
+  final MyShift shift;
+
+  @override
+  State<_PendingRateCard> createState() => _PendingRateCardState();
+}
+
+class _PendingRateCardState extends State<_PendingRateCard> {
+  bool _acting = false;
+
+  Future<void> _rate() async {
+    if (_acting) return;
+    var stars = 5;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setLocal) => AlertDialog(
+          title: const Text('Rate this shop'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('How was ${widget.shift.businessName}?'),
+              const SizedBox(height: 12),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(5, (i) {
+                  final value = i + 1;
+                  return IconButton(
+                    onPressed: () => setLocal(() => stars = value),
+                    icon: Icon(
+                      value <= stars
+                          ? Icons.star_rounded
+                          : Icons.star_outline_rounded,
+                      color: const Color(0xFFFBBF24),
+                    ),
+                  );
+                }),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Later'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Submit'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _acting = true);
+    try {
+      await appState.rateBusiness(widget.shift.id, stars);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Thanks for rating')),
+        );
+      }
+    } on ApiException catch (error) {
+      if (mounted) showApiError(context, error);
+    } finally {
+      if (mounted) setState(() => _acting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.black.withValues(alpha: 0.05)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Rate your last shift',
+            style: GoogleFonts.dmSans(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: AppColors.accent,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '${widget.shift.roleTitle} · ${widget.shift.businessName}',
+            style: GoogleFonts.fraunces(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Completed — leave a quick rating when you can.',
+            style: GoogleFonts.dmSans(
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton(
+              onPressed: _acting ? null : _rate,
+              child: _acting
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Rate shop'),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -798,15 +942,17 @@ class _EarnNowRow extends StatefulWidget {
 class _EarnNowRowState extends State<_EarnNowRow> {
   bool _acting = false;
 
-  Future<void> _toggleInterest() async {
+  Future<void> _accept() async {
     if (_acting) return;
     setState(() => _acting = true);
     try {
-      if (widget.job.interested) {
-        await appState.withdrawInterest(widget.job.id);
+      if (widget.job.invited) {
+        await appState.acceptInvite(widget.job.id);
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Interest withdrawn — you can accept another')),
+            const SnackBar(
+              content: Text('Invite accepted — you are assigned to this shift.'),
+            ),
           );
         }
       } else {
@@ -814,7 +960,9 @@ class _EarnNowRowState extends State<_EarnNowRow> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('Interest sent — shop will choose. Withdraw anytime until assigned.'),
+              content: Text(
+                'Interest sent — shop will choose. Withdraw anytime until assigned.',
+              ),
             ),
           );
         }
@@ -832,15 +980,53 @@ class _EarnNowRowState extends State<_EarnNowRow> {
     }
   }
 
+  Future<void> _decline() async {
+    if (_acting) return;
+    setState(() => _acting = true);
+    try {
+      await appState.declineJob(widget.job.id);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              widget.job.invited ? 'Invite declined' : 'Offer declined',
+            ),
+          ),
+        );
+      }
+    } on ApiException catch (error) {
+      if (mounted) showApiError(context, error);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Something went wrong. Try again.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _acting = false);
+    }
+  }
+
+  Future<void> _toggleInterest() async {
+    if (widget.job.interested) {
+      await _decline();
+    } else {
+      await _accept();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final job = widget.job;
-    final type = _shortBusinessType(job.businessType);
+    final type = job.homeJob
+        ? (job.homeServiceType?.label ?? 'Home')
+        : _shortBusinessType(job.businessType);
     final distance = _formatDistance(job.distanceKm);
     final hours = shiftDurationHours(job.duration);
     final totalInr = (job.payInr * hours).round();
     final hoursLabel = formatShiftDuration(job.duration);
     final interested = job.interested;
+    final invited = job.invited;
 
     return Material(
       color: Colors.white,
@@ -944,7 +1130,7 @@ class _EarnNowRowState extends State<_EarnNowRow> {
                 ],
               ),
               const SizedBox(height: 12),
-              if (interested) ...[
+              if (interested && !invited) ...[
                 Text(
                   'Shop will choose. You can withdraw until assigned.',
                   style: GoogleFonts.dmSans(
@@ -955,46 +1141,79 @@ class _EarnNowRowState extends State<_EarnNowRow> {
                   ),
                 ),
                 const SizedBox(height: 10),
-              ],
-              SizedBox(
-                width: double.infinity,
-                child: interested
-                    ? OutlinedButton(
-                        onPressed: _acting ? null : _toggleInterest,
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: AppColors.textSecondary,
-                          side: BorderSide(
-                            color: AppColors.textSecondary.withValues(alpha: 0.45),
-                          ),
-                          minimumSize: const Size(double.infinity, 44),
-                        ),
-                        child: _acting
-                            ? const SizedBox(
-                                height: 18,
-                                width: 18,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Text('Withdraw interest'),
-                      )
-                    : FilledButton(
-                        onPressed: _acting ? null : _toggleInterest,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                          foregroundColor: Colors.white,
-                          minimumSize: const Size(double.infinity, 44),
-                        ),
-                        child: _acting
-                            ? const SizedBox(
-                                height: 18,
-                                width: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : const Text('Accept'),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton(
+                    onPressed: _acting ? null : _toggleInterest,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.textSecondary,
+                      side: BorderSide(
+                        color:
+                            AppColors.textSecondary.withValues(alpha: 0.45),
                       ),
-              ),
+                      minimumSize: const Size(double.infinity, 44),
+                    ),
+                    child: _acting
+                        ? const SizedBox(
+                            height: 18,
+                            width: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Text('Withdraw interest'),
+                  ),
+                ),
+              ] else ...[
+                if (invited) ...[
+                  Text(
+                    'Shop invited you for this shift.',
+                    style: GoogleFonts.dmSans(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.textSecondary,
+                      height: 1.35,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: _acting ? null : _accept,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size(double.infinity, 44),
+                    ),
+                    child: _acting
+                        ? const SizedBox(
+                            height: 18,
+                            width: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text('Accept'),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton(
+                    onPressed: _acting ? null : _decline,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.primaryDark,
+                      backgroundColor: Colors.white,
+                      side: const BorderSide(
+                        color: AppColors.primary,
+                        width: 1.5,
+                      ),
+                      minimumSize: const Size(double.infinity, 44),
+                    ),
+                    child: const Text('Decline'),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -1003,7 +1222,8 @@ class _EarnNowRowState extends State<_EarnNowRow> {
   }
 }
 
-String _shortBusinessType(BusinessType type) => switch (type) {
+String _shortBusinessType(BusinessType? type) => switch (type) {
+      null => 'Shop',
       BusinessType.grocery => 'Grocery',
       BusinessType.pharmacy => 'Pharmacy',
       BusinessType.bakery => 'Bakery',

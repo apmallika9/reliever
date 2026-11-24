@@ -166,6 +166,7 @@ class AppState extends ChangeNotifier {
     required String fullName,
     required String skills,
     required List<BusinessType> preferredCategories,
+    List<HomeServiceType> preferredHomeCategories = const [],
     required WorkerGender gender,
     required AvailabilityStatus availabilityStatus,
     required int workRadiusKm,
@@ -181,6 +182,7 @@ class AppState extends ChangeNotifier {
         fullName: fullName,
         skills: skills,
         preferredCategories: preferredCategories,
+        preferredHomeCategories: preferredHomeCategories,
         gender: gender,
         availabilityStatus: availabilityStatus,
         workRadiusKm: workRadiusKm,
@@ -216,6 +218,7 @@ class AppState extends ChangeNotifier {
     required String fullName,
     required String skills,
     required List<BusinessType> preferredCategories,
+    List<HomeServiceType> preferredHomeCategories = const [],
     required WorkerGender gender,
     required AvailabilityStatus availabilityStatus,
     required int workRadiusKm,
@@ -232,6 +235,7 @@ class AppState extends ChangeNotifier {
         fullName: fullName,
         skills: skills,
         preferredCategories: preferredCategories,
+        preferredHomeCategories: preferredHomeCategories,
         gender: gender,
         availabilityStatus: availabilityStatus,
         workRadiusKm: workRadiusKm,
@@ -328,8 +332,17 @@ class AppState extends ChangeNotifier {
 
   Future<MyShift> rateBusiness(String shiftId, int stars) async {
     final updated = await _workerRepository.rateBusiness(shiftId, stars);
-    _upsertMyShift(updated);
-    return updated;
+    final withRating = updated.businessRatingStars == null
+        ? updated.copyWith(businessRatingStars: stars)
+        : updated;
+    _upsertMyShift(withRating);
+    await refreshMyShifts();
+    // Keep the stars we just submitted if the refresh payload is stale/missing.
+    final refreshed = _myShifts.where((s) => s.id == shiftId).firstOrNull;
+    if (refreshed != null && refreshed.businessRatingStars == null) {
+      _upsertMyShift(refreshed.copyWith(businessRatingStars: stars));
+    }
+    return withRating;
   }
 
   void _upsertMyShift(MyShift shift) {
@@ -361,6 +374,23 @@ class AppState extends ChangeNotifier {
     await refreshMyShifts();
     return detail;
   }
+
+  Future<JobDetail> acceptInvite(String shiftId) async {
+    final detail = await _workerRepository.acceptInvite(shiftId);
+    _upsertJobFromDetail(detail);
+    await Future.wait([refreshJobs(), refreshMyShifts()]);
+    return detail;
+  }
+
+  Future<JobDetail> declineInvite(String shiftId) async {
+    final detail = await _workerRepository.declineJob(shiftId);
+    _jobs = _jobs.where((j) => j.id != shiftId).toList();
+    notifyListeners();
+    await Future.wait([refreshJobs(), refreshMyShifts()]);
+    return detail;
+  }
+
+  Future<JobDetail> declineJob(String shiftId) => declineInvite(shiftId);
 
   Future<JobDetail> withdrawInterest(String shiftId) async {
     final detail = await _workerRepository.withdrawInterest(shiftId);

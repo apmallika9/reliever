@@ -104,6 +104,42 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
     }
   }
 
+  Future<void> _acceptInvite() async {
+    final job = _job;
+    if (job == null || _acting) return;
+    setState(() => _acting = true);
+    try {
+      final updated = await appState.acceptInvite(job.id);
+      if (!mounted) return;
+      setState(() => _job = updated);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Invite accepted — you are assigned')),
+      );
+    } on ApiException catch (error) {
+      if (mounted) showApiError(context, error);
+    } finally {
+      if (mounted) setState(() => _acting = false);
+    }
+  }
+
+  Future<void> _declineInvite() async {
+    final job = _job;
+    if (job == null || _acting) return;
+    setState(() => _acting = true);
+    try {
+      await appState.declineInvite(job.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Invite declined')),
+      );
+      context.go(AppRoutes.home);
+    } on ApiException catch (error) {
+      if (mounted) showApiError(context, error);
+    } finally {
+      if (mounted) setState(() => _acting = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final expired = _job != null &&
@@ -152,7 +188,12 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                   ),
                 )
               : _buildBody(_job!, expired),
-      bottomNavigationBar: _job == null || expired
+      bottomNavigationBar: _job == null ||
+              expired ||
+              _job!.status == ShiftStatus.assigned ||
+              _job!.status == ShiftStatus.enRoute ||
+              _job!.status == ShiftStatus.checkedIn ||
+              _job!.status == ShiftStatus.completed
           ? null
           : SafeArea(
               child: Padding(
@@ -161,7 +202,37 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (_job!.interested) ...[
+                    if (_job!.invited) ...[
+                      Text(
+                        '${_job!.businessName} has invited you for this shift.',
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.dmSans(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textPrimary,
+                          height: 1.35,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      FilledButton(
+                        onPressed: _acting ? null : _acceptInvite,
+                        child: _acting
+                            ? const SizedBox(
+                                height: 22,
+                                width: 22,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Text('Accept'),
+                      ),
+                      const SizedBox(height: 8),
+                      OutlinedButton(
+                        onPressed: _acting ? null : _declineInvite,
+                        child: const Text('Decline'),
+                      ),
+                    ] else if (_job!.interested) ...[
                       Text(
                         'Shop will choose. You can withdraw until assigned.',
                         textAlign: TextAlign.center,
@@ -173,8 +244,6 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                         ),
                       ),
                       const SizedBox(height: 10),
-                    ],
-                    if (_job!.interested)
                       OutlinedButton(
                         onPressed: _acting ? null : _toggleInterest,
                         style: OutlinedButton.styleFrom(
@@ -191,8 +260,8 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                                 child: CircularProgressIndicator(strokeWidth: 2),
                               )
                             : const Text('Withdraw interest'),
-                      )
-                    else
+                      ),
+                    ] else
                       FilledButton(
                         onPressed: _acting ? null : _toggleInterest,
                         style: FilledButton.styleFrom(
@@ -250,7 +319,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
         ),
         const SizedBox(height: 8),
         Text(
-          '${job.businessName} · ${job.businessType.label}',
+          '${job.businessName} · ${job.businessType?.label ?? 'Home'}',
           style: const TextStyle(
             color: AppColors.textSecondary,
             fontSize: 15,

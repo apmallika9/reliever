@@ -13,6 +13,50 @@ BusinessType parseBusinessType(String value) {
 
 String businessTypeToApi(BusinessType type) => type.name.toUpperCase();
 
+HomeServiceType? parseHomeServiceType(String? value) {
+  if (value == null) return null;
+  final normalized = value.toUpperCase();
+  return switch (normalized) {
+    'COOKING' => HomeServiceType.cooking,
+    'CLEANING' => HomeServiceType.cleaning,
+    'ELDERLY_CARE' => HomeServiceType.elderlyCare,
+    'CHILDCARE' => HomeServiceType.childcare,
+    'ERRANDS' => HomeServiceType.errands,
+    'PLUMBING' => HomeServiceType.plumbing,
+    'ELECTRICIAN' => HomeServiceType.electrician,
+    'APPLIANCE_REPAIR' => HomeServiceType.applianceRepair,
+    'PEST_CONTROL' => HomeServiceType.pestControl,
+    'LAUNDRY' => HomeServiceType.laundry,
+    'GARDENING' => HomeServiceType.gardening,
+    'SOLAR_REPAIR' => HomeServiceType.solarRepair,
+    'STOVE_REPAIR' => HomeServiceType.stoveRepair,
+    'SOFA_CLEANING' => HomeServiceType.sofaCleaning,
+    'CAR_CLEANING' => HomeServiceType.carCleaning,
+    'SUMP_TANK_CLEANING' => HomeServiceType.sumpTankCleaning,
+    _ => null,
+  };
+}
+
+String homeServiceTypeToApi(HomeServiceType type) => switch (type) {
+      HomeServiceType.cooking => 'COOKING',
+      HomeServiceType.cleaning => 'CLEANING',
+      HomeServiceType.elderlyCare => 'ELDERLY_CARE',
+      HomeServiceType.childcare => 'CHILDCARE',
+      HomeServiceType.errands => 'ERRANDS',
+      HomeServiceType.plumbing => 'PLUMBING',
+      HomeServiceType.electrician => 'ELECTRICIAN',
+      HomeServiceType.applianceRepair => 'APPLIANCE_REPAIR',
+      HomeServiceType.pestControl => 'PEST_CONTROL',
+      HomeServiceType.laundry => 'LAUNDRY',
+      HomeServiceType.gardening => 'GARDENING',
+      HomeServiceType.solarRepair => 'SOLAR_REPAIR',
+      HomeServiceType.stoveRepair => 'STOVE_REPAIR',
+      HomeServiceType.sofaCleaning => 'SOFA_CLEANING',
+      HomeServiceType.carCleaning => 'CAR_CLEANING',
+      HomeServiceType.sumpTankCleaning => 'SUMP_TANK_CLEANING',
+    };
+
+
 WorkerGender parseWorkerGender(String? value) {
   if (value == null) return WorkerGender.unspecified;
   final normalized = value.toUpperCase();
@@ -127,12 +171,17 @@ WorkerProfile profileFromJson(Map<String, dynamic> json) {
   final categories = (json['preferredCategories'] as List<dynamic>? ?? [])
       .map((e) => parseBusinessType(e as String))
       .toList();
+  final homeCategories = (json['preferredHomeCategories'] as List<dynamic>? ?? [])
+      .map((e) => parseHomeServiceType(e.toString()))
+      .whereType<HomeServiceType>()
+      .toList();
   return WorkerProfile(
     userId: json['userId'].toString(),
     fullName: json['fullName'] as String? ?? '',
     phone: json['phone'] as String? ?? '',
     skills: json['skills'] as String? ?? '',
     preferredCategories: categories,
+    preferredHomeCategories: homeCategories,
     gender: parseWorkerGender(json['gender'] as String?),
     availabilityStatus: parseAvailability(
       json['availabilityStatus'] as String? ?? 'UNAVAILABLE',
@@ -155,11 +204,15 @@ WorkerProfile profileFromJson(Map<String, dynamic> json) {
 
 JobCard jobCardFromJson(Map<String, dynamic> json) {
   final date = json['shiftDate'] as String;
+  final businessTypeRaw = json['businessType'] as String?;
   return JobCard(
     id: json['id'].toString(),
     roleTitle: json['roleTitle'] as String,
     businessName: json['businessName'] as String,
-    businessType: parseBusinessType(json['businessType'] as String),
+    businessType:
+        businessTypeRaw == null ? null : parseBusinessType(businessTypeRaw),
+    homeServiceType: parseHomeServiceType(json['homeServiceType'] as String?),
+    homeJob: json['homeJob'] as bool? ?? false,
     locality: json['locality'] as String? ?? '',
     shiftDate: parseDate(date),
     startTime: parseTimeOnDate(date, json['startTime'] as String),
@@ -173,16 +226,21 @@ JobCard jobCardFromJson(Map<String, dynamic> json) {
     status: parseShiftStatus(json['status'] as String),
     distanceKm: (json['distanceKm'] as num?)?.toDouble(),
     interested: json['interested'] as bool? ?? false,
+    invited: json['invited'] as bool? ?? false,
   );
 }
 
 JobDetail jobDetailFromJson(Map<String, dynamic> json) {
   final date = json['shiftDate'] as String;
+  final businessTypeRaw = json['businessType'] as String?;
   return JobDetail(
     id: json['id'].toString(),
     roleTitle: json['roleTitle'] as String,
     businessName: json['businessName'] as String,
-    businessType: parseBusinessType(json['businessType'] as String),
+    businessType:
+        businessTypeRaw == null ? null : parseBusinessType(businessTypeRaw),
+    homeServiceType: parseHomeServiceType(json['homeServiceType'] as String?),
+    homeJob: json['homeJob'] as bool? ?? false,
     locality: json['locality'] as String? ?? '',
     shiftDate: parseDate(date),
     startTime: parseTimeOnDate(date, json['startTime'] as String),
@@ -196,6 +254,7 @@ JobDetail jobDetailFromJson(Map<String, dynamic> json) {
     status: parseShiftStatus(json['status'] as String),
     distanceKm: (json['distanceKm'] as num?)?.toDouble(),
     interested: json['interested'] as bool? ?? false,
+    invited: json['invited'] as bool? ?? false,
     addressLine: json['addressLine'] as String? ?? '',
     businessLatitude: (json['businessLatitude'] as num?)?.toDouble(),
     businessLongitude: (json['businessLongitude'] as num?)?.toDouble(),
@@ -204,11 +263,13 @@ JobDetail jobDetailFromJson(Map<String, dynamic> json) {
 
 MyShift myShiftFromJson(Map<String, dynamic> json) {
   final date = json['shiftDate'] as String;
+  final businessTypeRaw = json['businessType'] as String?;
   return MyShift(
     id: json['id'].toString(),
     roleTitle: json['roleTitle'] as String,
     businessName: json['businessName'] as String,
-    businessType: parseBusinessType(json['businessType'] as String),
+    businessType:
+        businessTypeRaw == null ? null : parseBusinessType(businessTypeRaw),
     locality: json['locality'] as String? ?? '',
     shiftDate: parseDate(date),
     startTime: parseTimeOnDate(date, json['startTime'] as String),
@@ -219,8 +280,8 @@ MyShift myShiftFromJson(Map<String, dynamic> json) {
     workerRelation: json['workerRelation'] as String? ?? 'INTERESTED',
     paymentStatus: json['paymentStatus'] as String? ?? 'PENDING',
     lateArrival: json['lateArrival'] as bool? ?? false,
-    businessRatingStars: json['businessRatingStars'] as int?,
-    workerRatingStars: json['workerRatingStars'] as int?,
+    businessRatingStars: (json['businessRatingStars'] as num?)?.toInt(),
+    workerRatingStars: (json['workerRatingStars'] as num?)?.toInt(),
   );
 }
 

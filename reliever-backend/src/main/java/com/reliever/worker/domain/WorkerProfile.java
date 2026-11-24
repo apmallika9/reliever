@@ -27,6 +27,9 @@ public class WorkerProfile extends AuditableEntity {
     @Column(name = "preferred_categories", columnDefinition = "TEXT")
     private String preferredCategories;
 
+    @Column(name = "preferred_home_categories", columnDefinition = "TEXT")
+    private String preferredHomeCategories;
+
     @Enumerated(EnumType.STRING)
     @Column(length = 20)
     private WorkerGender gender;
@@ -105,6 +108,10 @@ public class WorkerProfile extends AuditableEntity {
 
     public String getPreferredCategories() {
         return preferredCategories;
+    }
+
+    public String getPreferredHomeCategories() {
+        return preferredHomeCategories;
     }
 
     public WorkerGender getGender() {
@@ -210,6 +217,7 @@ public class WorkerProfile extends AuditableEntity {
     public void updateProfile(
             String skills,
             String preferredCategories,
+            String preferredHomeCategories,
             WorkerGender gender,
             AvailabilityStatus availabilityStatus,
             LocalTime availableUntil,
@@ -221,6 +229,7 @@ public class WorkerProfile extends AuditableEntity {
     ) {
         this.skills = skills;
         this.preferredCategories = preferredCategories;
+        this.preferredHomeCategories = preferredHomeCategories;
         this.gender = gender == null ? WorkerGender.UNSPECIFIED : gender;
         this.availabilityStatus = availabilityStatus == null
                 ? AvailabilityStatus.UNAVAILABLE

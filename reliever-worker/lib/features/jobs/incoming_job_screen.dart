@@ -77,7 +77,7 @@ class _IncomingJobScreenState extends State<IncomingJobScreen>
       }
       final job = await appState.loadJobDetail(widget.shiftId);
       if (!mounted) return;
-      if (job.interested) {
+      if (job.interested || job.status == ShiftStatus.assigned) {
         context.go('/jobs/${job.id}');
         return;
       }
@@ -131,13 +131,17 @@ class _IncomingJobScreenState extends State<IncomingJobScreen>
     setState(() => _acting = true);
     _countdown?.cancel();
     try {
-      final updated = await appState.expressInterest(job.id);
+      final updated = job.invited
+          ? await appState.acceptInvite(job.id)
+          : await appState.expressInterest(job.id);
       if (!mounted) return;
       HapticFeedback.heavyImpact();
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            'Interest sent — shop will choose. Withdraw anytime until assigned.',
+            job.invited
+                ? 'Invite accepted — you are assigned to this shift.'
+                : 'Interest sent — shop will choose. Withdraw anytime until assigned.',
           ),
         ),
       );
@@ -153,8 +157,17 @@ class _IncomingJobScreenState extends State<IncomingJobScreen>
     }
   }
 
-  void _dismiss() {
+  Future<void> _dismiss() async {
+    final job = _job;
     _countdown?.cancel();
+    if (job != null && job.invited) {
+      try {
+        await appState.declineInvite(job.id);
+      } catch (_) {
+        // Still leave the screen.
+      }
+    }
+    if (!mounted) return;
     if (context.canPop()) {
       context.pop();
     } else {
@@ -247,7 +260,7 @@ class _IncomingJobScreenState extends State<IncomingJobScreen>
           FadeSlideIn(
             delay: const Duration(milliseconds: 80),
             child: Text(
-              job.businessType.label.replaceAll(' Store', ''),
+              (job.businessType?.label ?? 'Home').replaceAll(' Store', ''),
               style: GoogleFonts.dmSans(
                 fontSize: 22,
                 fontWeight: FontWeight.w700,
@@ -317,30 +330,54 @@ class _IncomingJobScreenState extends State<IncomingJobScreen>
           const SizedBox(height: 16),
           FadeSlideIn(
             delay: const Duration(milliseconds: 280),
-            child: SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: _expired || _acting ? null : _accept,
-                style: FilledButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: const Color(0xFF7F1D1D),
-                  disabledBackgroundColor: Colors.white24,
-                  disabledForegroundColor: Colors.white54,
-                  minimumSize: const Size(double.infinity, 60),
-                  textStyle: GoogleFonts.dmSans(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.6,
+            child: Column(
+              children: [
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: _expired || _acting ? null : _accept,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: const Color(0xFF7F1D1D),
+                      disabledBackgroundColor: Colors.white24,
+                      disabledForegroundColor: Colors.white54,
+                      minimumSize: const Size(double.infinity, 56),
+                      textStyle: GoogleFonts.dmSans(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.4,
+                      ),
+                    ),
+                    child: _acting
+                        ? const SizedBox(
+                            width: 24,
+                            height: 24,
+                            child: CircularProgressIndicator(strokeWidth: 2.5),
+                          )
+                        : Text(_expired ? 'MISSED' : 'Accept'),
                   ),
                 ),
-                child: _acting
-                    ? const SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: CircularProgressIndicator(strokeWidth: 2.5),
-                      )
-                    : Text(_expired ? 'MISSED' : 'ACCEPT'),
-              ),
+                if (!_expired) ...[
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton(
+                      onPressed: _acting ? null : _dismiss,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        disabledForegroundColor: Colors.white54,
+                        side: const BorderSide(color: Colors.white70, width: 1.5),
+                        minimumSize: const Size(double.infinity, 52),
+                        textStyle: GoogleFonts.dmSans(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      child: const Text('Decline'),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
           const SizedBox(height: 16),

@@ -66,6 +66,7 @@ public class SecurityConfig {
         auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/otp/request").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/otp/verify").permitAll()
                 .requestMatchers("/api/v1/business/**").hasRole("OWNER")
+                .requestMatchers("/api/v1/home/**").hasRole("HOME")
                 .requestMatchers("/api/v1/worker/**").hasRole("WORKER")
                 .anyRequest().authenticated();
     }

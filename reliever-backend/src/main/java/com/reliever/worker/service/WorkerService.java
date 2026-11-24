@@ -17,6 +17,8 @@ import com.reliever.matching.support.ShiftMatchCriteria;
 import com.reliever.notification.event.WorkerInterestExpressedEvent;
 import com.reliever.business.domain.Business;
 import com.reliever.business.repository.BusinessRepository;
+import com.reliever.home.domain.HomeProfile;
+import com.reliever.home.repository.HomeProfileRepository;
 import com.reliever.shift.domain.Shift;
 import com.reliever.shift.repository.ShiftRepository;
 import com.reliever.worker.domain.WorkerProfile;
@@ -56,6 +58,7 @@ public class WorkerService {
     private final UserRepository userRepository;
     private final ShiftRepository shiftRepository;
     private final BusinessRepository businessRepository;
+    private final HomeProfileRepository homeProfileRepository;
     private final ShiftInterestRepository shiftInterestRepository;
     private final ShiftJobViewRepository shiftJobViewRepository;
     private final ApplicationEventPublisher eventPublisher;
@@ -66,6 +69,7 @@ public class WorkerService {
             UserRepository userRepository,
             ShiftRepository shiftRepository,
             BusinessRepository businessRepository,
+            HomeProfileRepository homeProfileRepository,
             ShiftInterestRepository shiftInterestRepository,
             ShiftJobViewRepository shiftJobViewRepository,
             ApplicationEventPublisher eventPublisher,
@@ -75,6 +79,7 @@ public class WorkerService {
         this.userRepository = userRepository;
         this.shiftRepository = shiftRepository;
         this.businessRepository = businessRepository;
+        this.homeProfileRepository = homeProfileRepository;
         this.shiftInterestRepository = shiftInterestRepository;
         this.shiftJobViewRepository = shiftJobViewRepository;
         this.eventPublisher = eventPublisher;
@@ -96,6 +101,7 @@ public class WorkerService {
         profile.updateProfile(
                 blankToNull(request.skills()),
                 encodeCategories(request.preferredCategories()),
+                encodeHomeCategories(request.preferredHomeCategories()),
                 request.gender(),
                 request.availabilityStatus(),
                 request.availableUntil(),
@@ -134,8 +140,11 @@ public class WorkerService {
                 EnumSet.of(ShiftStatus.MATCHING, ShiftStatus.POSTED)
         );
         Map<UUID, Business> businesses = businessRepository.findAllById(
-                openShifts.stream().map(Shift::getBusinessId).distinct().toList()
+                openShifts.stream().map(Shift::getBusinessId).filter(id -> id != null).distinct().toList()
         ).stream().collect(Collectors.toMap(Business::getId, Function.identity()));
+        Map<UUID, HomeProfile> homes = homeProfileRepository.findAllById(
+                openShifts.stream().map(Shift::getHomeId).filter(id -> id != null).distinct().toList()
+        ).stream().collect(Collectors.toMap(HomeProfile::getId, Function.identity()));
 
         Set<UUID> interestedShiftIds = shiftInterestRepository
                 .findByWorkerIdAndStatusOrderByCreatedAtDesc(current.userId(), InterestStatus.INTERESTED)
@@ -143,11 +152,71 @@ public class WorkerService {
                 .map(ShiftInterest::getShiftId)
                 .collect(Collectors.toSet());
 
+        Set<UUID> invitedShiftIds = shiftInterestRepository
+                .findByWorkerIdAndStatusOrderByCreatedAtDesc(current.userId(), InterestStatus.INVITED)
+                .stream()
+                .map(ShiftInterest::getShiftId)
+                .collect(Collectors.toSet());
+
+        Set<UUID> declinedShiftIds = shiftInterestRepository
+                .findByWorkerIdAndStatusOrderByCreatedAtDesc(current.userId(), InterestStatus.WITHDRAWN)
+                .stream()
+                .map(ShiftInterest::getShiftId)
+                .collect(Collectors.toSet());
+
         Set<BusinessType> preferred = ShiftMatchCriteria.decodeCategories(profile.getPreferredCategories());
+        Set<com.reliever.common.domain.HomeServiceType> preferredHome =
+                ShiftMatchCriteria.decodeHomeCategories(profile.getPreferredHomeCategories());
         int radius = maxDistanceKm != null ? maxDistanceKm : profile.getWorkRadiusKm();
 
         List<JobCardResponse> cards = new ArrayList<>();
         for (Shift shift : openShifts) {
+            if (declinedShiftIds.contains(shift.getId())) {
+                continue;
+            }
+            boolean invited = invitedShiftIds.contains(shift.getId());
+
+            if (shift.isHomeRequest()) {
+                HomeProfile home = homes.get(shift.getHomeId());
+                if (home == null) {
+                    continue;
+                }
+                if (category != null) {
+                    continue; // shop category filter excludes home jobs
+                }
+                if (!invited && (preferredHome.isEmpty()
+                        || shift.getHomeServiceType() == null
+                        || !preferredHome.contains(shift.getHomeServiceType()))) {
+                    continue;
+                }
+                if (!invited && !ShiftMatchCriteria.genderAllows(shift.getGenderPreference(), profile.getGender())) {
+                    continue;
+                }
+                if (minPay != null && shift.getPayInr() < minPay) {
+                    continue;
+                }
+                if (Boolean.TRUE.equals(urgentOnly) && !shift.isUrgent()) {
+                    continue;
+                }
+                Double distance = ShiftMatchCriteria.distanceKm(
+                        profile.getLatitude(),
+                        profile.getLongitude(),
+                        home.getLatitude(),
+                        home.getLongitude()
+                );
+                if (!invited && distance != null && distance > radius) {
+                    continue;
+                }
+                cards.add(toHomeJobCard(
+                        shift,
+                        home,
+                        distance,
+                        interestedShiftIds.contains(shift.getId()),
+                        invited
+                ));
+                continue;
+            }
+
             Business business = businesses.get(shift.getBusinessId());
             if (business == null) {
                 continue;
@@ -155,10 +224,10 @@ public class WorkerService {
             if (category != null && business.getBusinessType() != category) {
                 continue;
             }
-            if (!preferred.isEmpty() && !preferred.contains(business.getBusinessType())) {
+            if (!invited && !preferred.isEmpty() && !preferred.contains(business.getBusinessType())) {
                 continue;
             }
-            if (!ShiftMatchCriteria.genderAllows(shift.getGenderPreference(), profile.getGender())) {
+            if (!invited && !ShiftMatchCriteria.genderAllows(shift.getGenderPreference(), profile.getGender())) {
                 continue;
             }
             if (minPay != null && shift.getPayInr() < minPay) {
@@ -174,11 +243,17 @@ public class WorkerService {
                     business.getLatitude(),
                     business.getLongitude()
             );
-            if (distance != null && distance > radius) {
+            if (!invited && distance != null && distance > radius) {
                 continue;
             }
 
-            cards.add(toJobCard(shift, business, distance, interestedShiftIds.contains(shift.getId())));
+            cards.add(toJobCard(
+                    shift,
+                    business,
+                    distance,
+                    interestedShiftIds.contains(shift.getId()),
+                    invited
+            ));
         }
 
         cards.sort(Comparator
@@ -270,13 +345,54 @@ public class WorkerService {
 
         Shift shift = shiftRepository.findById(shiftId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SHIFT_NOT_FOUND", "Shift not found"));
-        Business business = businessRepository.findById(shift.getBusinessId())
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "BUSINESS_NOT_FOUND", "Business not found"));
 
         boolean interested = shiftInterestRepository
                 .findByShiftIdAndWorkerId(shiftId, current.userId())
                 .map(i -> i.getStatus() == InterestStatus.INTERESTED)
                 .orElse(false);
+        boolean invited = shiftInterestRepository
+                .findByShiftIdAndWorkerId(shiftId, current.userId())
+                .map(i -> i.getStatus() == InterestStatus.INVITED)
+                .orElse(false);
+
+        recordJobView(shift, shiftId, current.userId());
+
+        if (shift.isHomeRequest()) {
+            HomeProfile home = homeProfileRepository.findById(shift.getHomeId())
+                    .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "HOME_NOT_FOUND", "Home not found"));
+            Double distance = ShiftMatchCriteria.distanceKm(
+                    profile.getLatitude(),
+                    profile.getLongitude(),
+                    home.getLatitude(),
+                    home.getLongitude()
+            );
+            return new JobDetailResponse(
+                    shift.getId(),
+                    shift.getRoleTitle(),
+                    home.getDisplayName(),
+                    null,
+                    shift.getHomeServiceType(),
+                    true,
+                    home.getAddressLine(),
+                    home.getLocality(),
+                    shift.getShiftDate(),
+                    shift.getStartTime(),
+                    shift.getEndTime(),
+                    shift.getPayInr(),
+                    shift.getSkillsRequired(),
+                    shift.getGenderPreference(),
+                    shift.isUrgent(),
+                    shift.getStatus(),
+                    distance,
+                    interested,
+                    invited,
+                    home.getLatitude(),
+                    home.getLongitude()
+            );
+        }
+
+        Business business = businessRepository.findById(shift.getBusinessId())
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "BUSINESS_NOT_FOUND", "Business not found"));
 
         Double distance = ShiftMatchCriteria.distanceKm(
                 profile.getLatitude(),
@@ -285,13 +401,13 @@ public class WorkerService {
                 business.getLongitude()
         );
 
-        recordJobView(shift, shiftId, current.userId());
-
         return new JobDetailResponse(
                 shift.getId(),
                 shift.getRoleTitle(),
                 business.getName(),
                 business.getBusinessType(),
+                null,
+                false,
                 business.getAddressLine(),
                 business.getLocality(),
                 shift.getShiftDate(),
@@ -304,6 +420,7 @@ public class WorkerService {
                 shift.getStatus(),
                 distance,
                 interested,
+                invited,
                 business.getLatitude(),
                 business.getLongitude()
         );
@@ -342,6 +459,39 @@ public class WorkerService {
         return getJob(shiftId);
     }
 
+    /**
+     * Decline an invite, withdraw interest, or skip a matching offer so it stops appearing.
+     */
+    @Transactional
+    public JobDetailResponse declineJob(UUID shiftId) {
+        AuthenticatedUser current = SecurityUtils.requireUser();
+        requireProfile(current.userId());
+
+        Shift shift = shiftRepository.findById(shiftId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SHIFT_NOT_FOUND", "Shift not found"));
+        if (shift.getStatus() != ShiftStatus.MATCHING && shift.getStatus() != ShiftStatus.POSTED) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "SHIFT_CLOSED", "This shift is no longer open");
+        }
+
+        Optional<ShiftInterest> existing =
+                shiftInterestRepository.findByShiftIdAndWorkerId(shiftId, current.userId());
+        if (existing.isPresent()) {
+            ShiftInterest interest = existing.get();
+            boolean businessInvite = interest.isBusinessInvited();
+            interest.withdraw();
+            // Close invite-created shifts so Business stops showing "Sent".
+            if (businessInvite
+                    && (shift.getStatus() == ShiftStatus.MATCHING || shift.getStatus() == ShiftStatus.POSTED)) {
+                shift.expire();
+            }
+        } else {
+            ShiftInterest skipped = new ShiftInterest(shiftId, current.userId());
+            skipped.withdraw();
+            shiftInterestRepository.save(skipped);
+        }
+        return getJob(shiftId);
+    }
+
     @Transactional(readOnly = true)
     public List<MyShiftResponse> listMyShifts() {
         AuthenticatedUser current = SecurityUtils.requireUser();
@@ -351,10 +501,18 @@ public class WorkerService {
 
         List<Shift> assigned = shiftRepository.findByAssignedWorkerIdOrderByCreatedAtDesc(current.userId());
         Map<UUID, Business> assignedBusinesses = loadBusinesses(assigned);
+        Map<UUID, HomeProfile> assignedHomes = loadHomes(assigned);
         for (Shift shift : assigned) {
-            Business business = assignedBusinesses.get(shift.getBusinessId());
-            if (business != null) {
-                result.add(toMyShift(shift, business, "ASSIGNED"));
+            if (shift.isHomeRequest()) {
+                HomeProfile home = assignedHomes.get(shift.getHomeId());
+                if (home != null) {
+                    result.add(toMyHomeShift(shift, home, "ASSIGNED"));
+                }
+            } else {
+                Business business = assignedBusinesses.get(shift.getBusinessId());
+                if (business != null) {
+                    result.add(toMyShift(shift, business, "ASSIGNED"));
+                }
             }
         }
 
@@ -365,10 +523,18 @@ public class WorkerService {
                 interests.stream().map(ShiftInterest::getShiftId).filter(id -> !assignedIds.contains(id)).toList()
         );
         Map<UUID, Business> interestedBusinesses = loadBusinesses(interestedShifts);
+        Map<UUID, HomeProfile> interestedHomes = loadHomes(interestedShifts);
         for (Shift shift : interestedShifts) {
-            Business business = interestedBusinesses.get(shift.getBusinessId());
-            if (business != null) {
-                result.add(toMyShift(shift, business, "INTERESTED"));
+            if (shift.isHomeRequest()) {
+                HomeProfile home = interestedHomes.get(shift.getHomeId());
+                if (home != null) {
+                    result.add(toMyHomeShift(shift, home, "INTERESTED"));
+                }
+            } else {
+                Business business = interestedBusinesses.get(shift.getBusinessId());
+                if (business != null) {
+                    result.add(toMyShift(shift, business, "INTERESTED"));
+                }
             }
         }
 
@@ -383,18 +549,14 @@ public class WorkerService {
     public MyShiftResponse markEnRoute(UUID shiftId) {
         Shift shift = requireAssignedShift(shiftId);
         shift.markEnRoute();
-        Business business = businessRepository.findById(shift.getBusinessId())
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "BUSINESS_NOT_FOUND", "Business not found"));
-        return toMyShift(shift, business, "ASSIGNED");
+        return toMyShiftFor(shift, "ASSIGNED");
     }
 
     @Transactional
     public MyShiftResponse verifyStartOtp(UUID shiftId, VerifyOtpRequest request) {
         Shift shift = requireAssignedShift(shiftId);
         shift.verifyStartOtp(request.otp());
-        Business business = businessRepository.findById(shift.getBusinessId())
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "BUSINESS_NOT_FOUND", "Business not found"));
-        return toMyShift(shift, business, "ASSIGNED");
+        return toMyShiftFor(shift, "ASSIGNED");
     }
 
     @Transactional
@@ -403,18 +565,14 @@ public class WorkerService {
         shift.verifyEndOtp(request.otp());
         workerProfileRepository.findById(SecurityUtils.requireUser().userId())
                 .ifPresent(WorkerProfile::recordCompletedShift);
-        Business business = businessRepository.findById(shift.getBusinessId())
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "BUSINESS_NOT_FOUND", "Business not found"));
-        return toMyShift(shift, business, "ASSIGNED");
+        return toMyShiftFor(shift, "ASSIGNED");
     }
 
     @Transactional
     public MyShiftResponse rateBusiness(UUID shiftId, RateBusinessRequest request) {
         Shift shift = requireAssignedShift(shiftId);
         shift.rateBusiness(request.stars());
-        Business business = businessRepository.findById(shift.getBusinessId())
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "BUSINESS_NOT_FOUND", "Business not found"));
-        return toMyShift(shift, business, "ASSIGNED");
+        return toMyShiftFor(shift, "ASSIGNED");
     }
 
     private Shift requireAssignedShift(UUID shiftId) {
@@ -435,9 +593,28 @@ public class WorkerService {
     }
 
     private Map<UUID, Business> loadBusinesses(List<Shift> shifts) {
-        return businessRepository.findAllById(shifts.stream().map(Shift::getBusinessId).distinct().toList())
+        return businessRepository.findAllById(
+                        shifts.stream().map(Shift::getBusinessId).filter(id -> id != null).distinct().toList())
                 .stream()
                 .collect(Collectors.toMap(Business::getId, Function.identity()));
+    }
+
+    private Map<UUID, HomeProfile> loadHomes(List<Shift> shifts) {
+        return homeProfileRepository.findAllById(
+                        shifts.stream().map(Shift::getHomeId).filter(id -> id != null).distinct().toList())
+                .stream()
+                .collect(Collectors.toMap(HomeProfile::getId, Function.identity()));
+    }
+
+    private MyShiftResponse toMyShiftFor(Shift shift, String relation) {
+        if (shift.isHomeRequest()) {
+            HomeProfile home = homeProfileRepository.findById(shift.getHomeId())
+                    .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "HOME_NOT_FOUND", "Home not found"));
+            return toMyHomeShift(shift, home, relation);
+        }
+        Business business = businessRepository.findById(shift.getBusinessId())
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "BUSINESS_NOT_FOUND", "Business not found"));
+        return toMyShift(shift, business, relation);
     }
 
     private ProfileResponse toProfileResponse(User user, WorkerProfile profile) {
@@ -447,6 +624,7 @@ public class WorkerService {
                 user.getPhone(),
                 profile.getSkills(),
                 new ArrayList<>(ShiftMatchCriteria.decodeCategories(profile.getPreferredCategories())),
+                new ArrayList<>(ShiftMatchCriteria.decodeHomeCategories(profile.getPreferredHomeCategories())),
                 profile.getGender(),
                 profile.getAvailabilityStatus(),
                 profile.getAvailableUntil(),
@@ -477,12 +655,20 @@ public class WorkerService {
         }
     }
 
-    private JobCardResponse toJobCard(Shift shift, Business business, Double distanceKm, boolean interested) {
+    private JobCardResponse toJobCard(
+            Shift shift,
+            Business business,
+            Double distanceKm,
+            boolean interested,
+            boolean invited
+    ) {
         return new JobCardResponse(
                 shift.getId(),
                 shift.getRoleTitle(),
                 business.getName(),
                 business.getBusinessType(),
+                null,
+                false,
                 business.getLocality(),
                 shift.getShiftDate(),
                 shift.getStartTime(),
@@ -493,7 +679,37 @@ public class WorkerService {
                 shift.isUrgent(),
                 shift.getStatus(),
                 distanceKm,
-                interested
+                interested,
+                invited
+        );
+    }
+
+    private JobCardResponse toHomeJobCard(
+            Shift shift,
+            HomeProfile home,
+            Double distanceKm,
+            boolean interested,
+            boolean invited
+    ) {
+        return new JobCardResponse(
+                shift.getId(),
+                shift.getRoleTitle(),
+                home.getDisplayName(),
+                null,
+                shift.getHomeServiceType(),
+                true,
+                home.getLocality(),
+                shift.getShiftDate(),
+                shift.getStartTime(),
+                shift.getEndTime(),
+                shift.getPayInr(),
+                shift.getSkillsRequired(),
+                shift.getGenderPreference(),
+                shift.isUrgent(),
+                shift.getStatus(),
+                distanceKm,
+                interested,
+                invited
         );
     }
 
@@ -521,6 +737,30 @@ public class WorkerService {
         );
     }
 
+    private MyShiftResponse toMyHomeShift(Shift shift, HomeProfile home, String relation) {
+        PaymentStatus payment = shift.getPaymentStatus() == null
+                ? PaymentStatus.PENDING
+                : shift.getPaymentStatus();
+        return new MyShiftResponse(
+                shift.getId(),
+                shift.getRoleTitle(),
+                home.getDisplayName(),
+                null,
+                home.getLocality(),
+                shift.getShiftDate(),
+                shift.getStartTime(),
+                shift.getEndTime(),
+                shift.getPayInr(),
+                shift.isUrgent(),
+                shift.getStatus(),
+                relation,
+                payment.name(),
+                shift.isLateArrival(),
+                shift.getBusinessRatingStars(),
+                shift.getWorkerRatingStars()
+        );
+    }
+
     private void recordJobView(Shift shift, UUID shiftId, UUID workerId) {
         if (shift.getStatus() != ShiftStatus.MATCHING && shift.getStatus() != ShiftStatus.POSTED) {
             return;
@@ -531,6 +771,13 @@ public class WorkerService {
     }
 
     private static String encodeCategories(List<BusinessType> categories) {
+        if (categories == null || categories.isEmpty()) {
+            return null;
+        }
+        return categories.stream().map(Enum::name).distinct().collect(Collectors.joining(","));
+    }
+
+    private static String encodeHomeCategories(List<com.reliever.common.domain.HomeServiceType> categories) {
         if (categories == null || categories.isEmpty()) {
             return null;
         }

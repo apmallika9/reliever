@@ -30,7 +30,7 @@ abstract final class AppColors {
         ShiftStatus.checkedIn =>
           success,
         ShiftStatus.completed => primaryDark,
-        ShiftStatus.cancelled => urgent,
+        ShiftStatus.cancelled || ShiftStatus.expired => urgent,
       };
 }
 

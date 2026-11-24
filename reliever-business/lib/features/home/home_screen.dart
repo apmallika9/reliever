@@ -112,6 +112,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   void _openShift(Shift shift) {
+    if (shift.businessInvite &&
+        (shift.status == ShiftStatus.matching ||
+            shift.status == ShiftStatus.posted)) {
+      context.push(AppRoutes.nearbyWorkers);
+      return;
+    }
     if (shift.status == ShiftStatus.matching ||
         shift.status == ShiftStatus.posted) {
       context.push('/shifts/${shift.id}/searching');
@@ -183,7 +189,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final profile = appState.profile;
     final shifts = appState.shifts;
     final expiredShifts = shifts
-        .where((s) => isOpenShiftExpired(s.status, s.startTime, now))
+        .where((s) =>
+            s.status == ShiftStatus.expired ||
+            isOpenShiftExpired(s.status, s.startTime, now))
         .toList();
     final activeShifts = shifts
         .where(
@@ -206,6 +214,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     s.endTime,
                     now,
                   ) &&
+                  s.status != ShiftStatus.expired &&
                   !isOpenShiftExpired(s.status, s.startTime, now)),
         )
         .toList();
@@ -269,6 +278,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     delay: const Duration(milliseconds: 60),
                     child: _ShopVicinityCard(
                       insights: appState.matchingInsights,
+                      onTapVerified: () =>
+                          context.push(AppRoutes.nearbyWorkers),
+                    ),
+                  ),
+                ],
+                if (appState.matchingInsights?.nearbyInviteActive == true) ...[
+                  const SizedBox(height: 16),
+                  FadeSlideIn(
+                    delay: const Duration(milliseconds: 80),
+                    child: _NearbyInviteHomeCard(
+                      insights: appState.matchingInsights!,
+                      onTap: () => context.push(AppRoutes.nearbyWorkers),
                     ),
                   ),
                 ],
@@ -516,9 +537,10 @@ class _RequestsTab extends StatelessWidget {
 }
 
 class _ShopVicinityCard extends StatelessWidget {
-  const _ShopVicinityCard({this.insights});
+  const _ShopVicinityCard({this.insights, this.onTapVerified});
 
   final MatchingInsights? insights;
+  final VoidCallback? onTapVerified;
 
   @override
   Widget build(BuildContext context) {
@@ -527,7 +549,8 @@ class _ShopVicinityCard extends StatelessWidget {
     final arrivalMinutes = insights?.averageArrivalMinutes;
     final categoryCount = insights?.categoryWorkersAvailable ?? 0;
     final generalCount = insights?.generalWorkersAvailable ?? 0;
-    final categoryLabel = insights?.businessCategoryLabel ?? 'Worker';
+    final completion = insights?.shiftCompletionPercent;
+    final acceptRate = insights?.requestAcceptPercent;
 
     return Container(
       width: double.infinity,
@@ -580,35 +603,76 @@ class _ShopVicinityCard extends StatelessWidget {
               ),
             )
           else ...[
-            _VicinityStatRow(
-              text: verifiedCount == 1
-                  ? '1 verified worker online'
-                  : '$verifiedCount verified workers online',
+            InkWell(
+              onTap: (verifiedCount > 0 ||
+                      categoryCount > 0 ||
+                      generalCount > 0)
+                  ? onTapVerified
+                  : null,
+              borderRadius: BorderRadius.circular(12),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(
+                      Icons.check_circle_rounded,
+                      color: AppColors.success,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        (verifiedCount == 0 &&
+                                categoryCount == 0 &&
+                                generalCount == 0)
+                            ? '0 workers online nearby'
+                            : '${categoryCount + generalCount} workers online '
+                                '($categoryCount matching & $generalCount open to any)',
+                        style: GoogleFonts.dmSans(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                          height: 1.35,
+                          decoration: (verifiedCount > 0 ||
+                                  categoryCount > 0 ||
+                                  generalCount > 0)
+                              ? TextDecoration.underline
+                              : TextDecoration.none,
+                          decorationColor: AppColors.success,
+                        ),
+                      ),
+                    ),
+                    if (verifiedCount > 0 ||
+                        categoryCount > 0 ||
+                        generalCount > 0)
+                      const Icon(
+                        Icons.chevron_right_rounded,
+                        color: AppColors.success,
+                      ),
+                  ],
+                ),
+              ),
             ),
             const SizedBox(height: 12),
             _VicinityStatRow(
               text: responseMinutes != null
-                  ? 'Average response time: $responseMinutes minutes'
+                  ? 'Average response time: $responseMinutes min'
                   : 'Average response time: —',
             ),
             const SizedBox(height: 12),
             _VicinityStatRow(
               text: arrivalMinutes != null
-                  ? 'Average arrival time: $arrivalMinutes minutes'
+                  ? 'Average arrival time: $arrivalMinutes min'
                   : 'Average arrival time: —',
             ),
-            const SizedBox(height: 12),
-            _VicinityStatRow(
-              text: categoryCount == 1
-                  ? '1 $categoryLabel match available'
-                  : '$categoryCount $categoryLabel matches available',
-            ),
-            const SizedBox(height: 12),
-            _VicinityStatRow(
-              text: generalCount == 1
-                  ? '1 open-to-any worker nearby'
-                  : '$generalCount open-to-any workers nearby',
-            ),
+            if (completion != null) ...[
+              const SizedBox(height: 12),
+              _VicinityStatRow(text: '$completion% shift completion rate'),
+            ] else if (acceptRate != null) ...[
+              const SizedBox(height: 12),
+              _VicinityStatRow(text: '$acceptRate% requests accepted'),
+            ],
             if (verifiedCount == 0 &&
                 categoryCount == 0 &&
                 generalCount == 0) ...[
@@ -727,6 +791,103 @@ class _HeroCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _NearbyInviteHomeCard extends StatelessWidget {
+  const _NearbyInviteHomeCard({
+    required this.insights,
+    required this.onTap,
+  });
+
+  final MatchingInsights insights;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final pending = insights.nearbyInvitePendingCount;
+    final declined = insights.nearbyInviteDeclinedCount;
+    final name = insights.nearbyInviteWorkerName;
+    final String title;
+    final String subtitle;
+    if (pending > 0) {
+      title = name != null && name.isNotEmpty
+          ? 'Waiting on $name'
+          : 'Worker request sent';
+      subtitle = declined > 0
+          ? 'Tap to manage requests · $declined declined'
+          : 'Tap to track response on Workers nearby';
+    } else {
+      title = declined == 1
+          ? '1 worker declined'
+          : '$declined workers declined';
+      subtitle = 'Tap to request another worker nearby';
+    }
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Ink(
+          decoration: BoxDecoration(
+            color: AppColors.primary.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: AppColors.primary.withValues(alpha: 0.28),
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.send_rounded,
+                    color: AppColors.primary,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: GoogleFonts.dmSans(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        subtitle,
+                        style: GoogleFonts.dmSans(
+                          fontSize: 13,
+                          color: AppColors.textSecondary,
+                          height: 1.3,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: AppColors.primary,
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
